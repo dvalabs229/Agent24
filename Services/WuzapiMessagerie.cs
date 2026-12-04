@@ -46,7 +46,9 @@ public class WuzapiMessagerie : IMessagerie
             return;
         }
 
-        var rep = await EnvoyerAsync(HttpMethod.Post, "/webhook", new { webhookURL = _opt.WebhookUrl }, ct);
+        // POST /webhook règle l'URL ET les événements : sans "events", wuzapi vide les abonnements.
+        var rep = await EnvoyerAsync(HttpMethod.Post, "/webhook",
+            new { webhookURL = _opt.WebhookUrl, events = new[] { "Message" } }, ct);
         if (rep.IsSuccessStatusCode)
             _log.LogInformation("Webhook wuzapi défini sur {Url}", _opt.WebhookUrl);
         else
