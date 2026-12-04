@@ -13,6 +13,10 @@ builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("Defaut")));
 builder.Services.AddScoped<IServiceMessages, ServiceMessages>();
 
+// File en mémoire des messages à traiter + service d'arrière-plan qui la lit.
+builder.Services.AddSingleton<FileMessages>();
+builder.Services.AddHostedService<TraitementMessagesService>();
+
 // wuzapi : le jeton admin et la clé HMAC viennent des secrets Codespaces
 // WUZAPI_ADMIN_TOKEN et WUZAPI_HMAC_KEY.
 builder.Services.Configure<WuzapiOptions>(o =>

@@ -14,18 +14,21 @@ public class WebhookController : Controller
     private readonly ILogger<WebhookController> _log;
     private readonly WuzapiOptions _opt;
     private readonly IServiceMessages _messages;
+    private readonly FileMessages _file;
 
-    public WebhookController(ILogger<WebhookController> log, IOptions<WuzapiOptions> opt, IServiceMessages messages)
+    public WebhookController(ILogger<WebhookController> log, IOptions<WuzapiOptions> opt, IServiceMessages messages, FileMessages file)
     {
         _log = log;
         _opt = opt.Value;
         _messages = messages;
+        _file = file;
     }
 
     // Attention : cette action ne doit avoir AUCUN paramètre. Sinon MVC lance sa
     // liaison de modèle, qui consomme le corps des requêtes de type formulaire.
     //
     // Étape 2b : signature HMAC (sinon 401), puis session attendue.
+    // Étape 4a : après l'enregistrement, on enfile l'id du message pour le traitement en arrière-plan.
     // Étape 3b : on analyse le message, on ignore ce qui ne nous concerne pas, on l'enregistre une seule fois.
     // Dans tous les cas où la requête est authentique, on répond 200.
     [HttpPost("/webhook/wuzapi")]
@@ -117,7 +120,13 @@ public class WebhookController : Controller
         if (enregistre is null)
             _log.LogInformation("Message {Id} déjà enregistré : doublon ignoré", msg.IdMessage);
         else
+        {
             _log.LogInformation("Message {Id} enregistré (conversation {ConversationId})", msg.IdMessage, enregistre.ConversationId);
+
+            // Étape 4a : le traitement se fait en arrière-plan, on répond 200 tout de suite.
+            // Jamais pour un doublon : seul un message nouvellement enregistré est enfilé.
+            _file.Enfiler(enregistre.Id);
+        }
 
         return Ok();
     }
