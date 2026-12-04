@@ -1,0 +1,44 @@
+@model ConfigurationCommerceViewModel
+@{
+    ViewData["Title"] = "Configuration";
+}
+
+<h1 class="h3 mb-3">Configuration de l'agent</h1>
+
+@if (TempData["Confirmation"] is string confirmation)
+{
+    <div class="alert alert-success">@confirmation</div>
+}
+
+<form asp-action="Index" method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <div class="mb-3">
+        <label asp-for="Nom" class="form-label"></label>
+        <input asp-for="Nom" class="form-control" />
+        <span asp-validation-for="Nom" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="FicheCommerce" class="form-label"></label>
+        <textarea asp-for="FicheCommerce" class="form-control" rows="15"></textarea>
+        <div class="form-text">
+            La fiche est tout ce que l'agent sait de votre commerce. Indiquez-y :
+            <ul class="mb-1">
+                <li>vos produits et leurs tarifs ;</li>
+                <li>vos horaires d'ouverture ;</li>
+                <li>le ton souhaité (chaleureux, formel, tutoiement ou vouvoiement…) ;</li>
+                <li>vos consignes : ce que l'agent doit faire ou éviter.</li>
+            </ul>
+            Ce qui n'est pas écrit ici, l'agent ne l'inventera pas : il dira que vous reviendrez vers le client.
+            Maximum 6 000 caractères.
+        </div>
+        <span asp-validation-for="FicheCommerce" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-success">Enregistrer</button>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
