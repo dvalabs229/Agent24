@@ -1,6 +1,7 @@
 using Agent24.Data;
 using Agent24.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Agent24.Services;
 
@@ -9,18 +10,16 @@ public class TraitementMessagesService : BackgroundService
     private const int MaxEssais = 3;
     private static readonly TimeSpan DelaiNouvelEssai = TimeSpan.FromSeconds(5);
 
-    // Prompt minimal pour l'instant (la fiche du commerce viendra plus tard).
-    private const string PromptSysteme =
-        "Tu es un assistant commercial sur WhatsApp. Réponds brièvement, dans la langue du client.";
-
     private readonly FileMessages _file;
     private readonly IServiceScopeFactory _scopes;
+    private readonly LlmOptions _llmOptions;
     private readonly ILogger<TraitementMessagesService> _log;
 
-    public TraitementMessagesService(FileMessages file, IServiceScopeFactory scopes, ILogger<TraitementMessagesService> log)
+    public TraitementMessagesService(FileMessages file, IServiceScopeFactory scopes, IOptions<LlmOptions> llmOptions, ILogger<TraitementMessagesService> log)
     {
         _file = file;
         _scopes = scopes;
+        _llmOptions = llmOptions.Value;
         _log = log;
     }
 
@@ -84,6 +83,7 @@ public class TraitementMessagesService : BackgroundService
 
         var message = await db.Messages
             .Include(m => m.Conversation)
+                .ThenInclude(c => c.Commerce)
             .FirstOrDefaultAsync(m => m.Id == idMessage, ct);
         if (message is null)
         {
@@ -97,10 +97,18 @@ public class TraitementMessagesService : BackgroundService
             return;
         }
 
-        // Réponse du LLM, avec pour l'instant uniquement le message courant.
+        // Réponse du LLM : prompt du commerçant + derniers messages de la conversation (message courant inclus).
         // Si le LLM ou l'envoi échoue, l'exception remonte : c'est le mécanisme de nouvel essai qui prend le relais.
         var conversation = message.Conversation;
-        var texteReponse = await llm.RepondreAsync(PromptSysteme, new[] { new MessageLlm("user", message.Texte) }, ct);
+        var prompt = ConstructeurPrompt.Construire(conversation.Commerce);
+        var historique = await ChargerHistoriqueAsync(db, conversation.Id, message.Id, ct);
+
+        // Pour surveiller le coût : on journalise des tailles, jamais le contenu des messages.
+        _log.LogInformation(
+            "Appel LLM pour le message {Id} : prompt de {CaracteresPrompt} caractères, {NombreMessages} message(s) envoyé(s) ({CaracteresMessages} caractères)",
+            message.Id, prompt.Length, historique.Count, historique.Sum(m => m.Texte.Length));
+
+        var texteReponse = await llm.RepondreAsync(prompt, historique, ct);
         var idEnvoi = await messagerie.EnvoyerTexteAsync(conversation.NumeroClient, texteReponse, ct);
 
         // Le message sortant, la conversation et le message entrant sont enregistrés ensemble.
@@ -119,6 +127,42 @@ public class TraitementMessagesService : BackgroundService
         await db.SaveChangesAsync(ct);
 
         _log.LogInformation("Message {Id} traité : réponse envoyée à {Client}", message.Id, conversation.NumeroClient);
+    }
+
+    // Les derniers messages de la conversation, du plus ancien au plus récent, jusqu'au message courant inclus.
+    // On s'arrête au message courant (Id <= idMessageCourant) : si le client a déjà envoyé un message de plus,
+    // celui-ci sera traité à son tour, avec son propre appel au LLM.
+    // L'API Anthropic exige que la liste commence par un message "user" et alterne les rôles.
+    private async Task<List<MessageLlm>> ChargerHistoriqueAsync(AppDbContext db, int conversationId, int idMessageCourant, CancellationToken ct)
+    {
+        var nombre = Math.Max(1, _llmOptions.NombreMessagesHistorique);
+
+        var lignes = await db.Messages
+            .Where(m => m.ConversationId == conversationId && m.Id <= idMessageCourant)
+            .OrderByDescending(m => m.Id)
+            .Take(nombre)
+            .Select(m => new { m.Sens, m.Texte })
+            .ToListAsync(ct);
+        lignes.Reverse(); // du plus ancien au plus récent
+
+        var resultat = new List<MessageLlm>();
+        foreach (var ligne in lignes)
+        {
+            if (string.IsNullOrWhiteSpace(ligne.Texte)) continue; // l'API refuse un texte vide
+
+            var role = ligne.Sens == SensMessage.Entrant ? "user" : "assistant";
+
+            // La liste doit commencer par un message "user" : on retire les "assistant" en tête.
+            if (resultat.Count == 0 && role == "assistant") continue;
+
+            // Deux messages de même rôle à la suite sont fusionnés en un seul.
+            if (resultat.Count > 0 && resultat[^1].Role == role)
+                resultat[^1] = resultat[^1] with { Texte = resultat[^1].Texte + "\n" + ligne.Texte };
+            else
+                resultat.Add(new MessageLlm(role, ligne.Texte));
+        }
+
+        return resultat;
     }
 
     // Échec : on compte l'essai, puis on réessaie dans quelques secondes ou on abandonne.

@@ -8,6 +8,8 @@ public class LlmOptions
     // Claude
     public string Modele { get; set; } = "claude-haiku-5-5";
     public int MaxTokens { get; set; } = 500;
+    // Nombre de messages de la conversation envoyés au LLM (message courant inclus). Plus il est grand, plus l'appel coûte cher.
+    public int NombreMessagesHistorique { get; set; } = 20;
     // Lu depuis la variable d'environnement ANTHROPIC_API_KEY (secret Codespaces). Jamais journalisé.
     public string ApiKey { get; set; } = "";
 
