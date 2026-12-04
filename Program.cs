@@ -1,9 +1,16 @@
+using Agent24.Data;
+using Agent24.Models;
 using Agent24.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
+
+// Base de données SQLite (chaîne de connexion "Defaut" dans appsettings.json).
+builder.Services.AddDbContext<AppDbContext>(o =>
+    o.UseSqlite(builder.Configuration.GetConnectionString("Defaut")));
 
 // wuzapi : le jeton admin et la clé HMAC viennent des secrets Codespaces
 // WUZAPI_ADMIN_TOKEN et WUZAPI_HMAC_KEY.
@@ -21,6 +28,33 @@ builder.Services.AddHttpClient<IMessagerie, WuzapiMessagerie>((sp, client) =>
 });
 
 var app = builder.Build();
+
+// Au démarrage : applique les migrations, puis crée un commerce d'exemple s'il n'y en a aucun
+// (pour tester l'agent avant d'avoir la page de configuration).
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
+
+    if (!db.Commerces.Any())
+    {
+        db.Commerces.Add(new Commerce
+        {
+            Nom = "Ma boutique",
+            FicheCommerce = """
+                Boutique : Délices d'Afrique, épicerie fine et artisanat.
+                Produits et prix :
+                - Panier de fruits de saison : 5 000 FCFA
+                - Miel local (pot de 500 g) : 3 500 FCFA
+                - Sac en tissu wax fait main : 12 000 FCFA
+                Horaires : du lundi au samedi, de 9h à 18h. Fermé le dimanche.
+                Ton : chaleureux, souriant, tutoiement poli, réponses courtes.
+                Consignes : si tu ne connais pas la réponse, propose de transmettre la question au commerçant.
+                """
+        });
+        db.SaveChanges();
+    }
+}
 
 // Au démarrage, on dit à wuzapi où envoyer les événements (webhook).
 // Si wuzapi n'est pas joignable, on journalise l'erreur sans arrêter l'application.

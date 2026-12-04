@@ -1,0 +1,37 @@
+using Agent24.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace Agent24.Data;
+
+public class AppDbContext : DbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+    {
+    }
+
+    public DbSet<Commerce> Commerces => Set<Commerce>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<Message> Messages => Set<Message>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        // Un identifiant WhatsApp ne peut être enregistré qu'une fois.
+        // SQLite accepte plusieurs valeurs NULL dans un index unique.
+        modelBuilder.Entity<Message>()
+            .HasIndex(m => m.IdExterne)
+            .IsUnique();
+
+        // Enums stockés en texte ("Auto", "Entrant"...) plutôt qu'en nombre.
+        modelBuilder.Entity<Message>()
+            .Property(m => m.Sens)
+            .HasConversion<string>();
+
+        modelBuilder.Entity<Conversation>()
+            .Property(c => c.Mode)
+            .HasConversion<string>();
+
+        // Retrouver vite la conversation d'un client chez un commerçant.
+        modelBuilder.Entity<Conversation>()
+            .HasIndex(c => new { c.CommerceId, c.NumeroClient });
+    }
+}
