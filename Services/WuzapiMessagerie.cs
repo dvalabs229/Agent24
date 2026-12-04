@@ -1,0 +1,110 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.Extensions.Options;
+
+namespace Agent24.Services;
+
+public class WuzapiMessagerie : IMessagerie
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private readonly HttpClient _http;
+    private readonly WuzapiOptions _opt;
+    private readonly ILogger<WuzapiMessagerie> _log;
+
+    public WuzapiMessagerie(HttpClient http, IOptions<WuzapiOptions> opt, ILogger<WuzapiMessagerie> log)
+    {
+        _http = http;
+        _opt = opt.Value;
+        _log = log;
+    }
+
+    public async Task<StatutWhatsApp> ObtenirStatutAsync(CancellationToken ct = default)
+    {
+        var rep = await EnvoyerAsync(HttpMethod.Get, "/session/status", null, ct);
+        rep.EnsureSuccessStatusCode();
+        var donnees = await LireAsync<DonneesStatut>(rep, ct);
+        return new StatutWhatsApp(donnees?.Connected ?? false, donnees?.LoggedIn ?? false);
+    }
+
+    public async Task ConnecterAsync(CancellationToken ct = default)
+    {
+        var rep = await EnvoyerAsync(HttpMethod.Post, "/session/connect",
+            new { subscribe = new[] { "Message" }, immediate = true }, ct);
+        if (!rep.IsSuccessStatusCode)
+            _log.LogWarning("wuzapi /session/connect a répondu {Code}", (int)rep.StatusCode);
+    }
+
+    public async Task<string?> ObtenirQrAsync(CancellationToken ct = default)
+    {
+        var rep = await EnvoyerAsync(HttpMethod.Get, "/session/qr", null, ct);
+        if (!rep.IsSuccessStatusCode) return null;
+        var donnees = await LireAsync<DonneesQr>(rep, ct);
+        return string.IsNullOrEmpty(donnees?.QRCode) ? null : donnees.QRCode;
+    }
+
+    public async Task DeconnecterAsync(CancellationToken ct = default)
+    {
+        var rep = await EnvoyerAsync(HttpMethod.Post, "/session/logout", null, ct);
+        if (!rep.IsSuccessStatusCode)
+            _log.LogWarning("wuzapi /session/logout a répondu {Code}", (int)rep.StatusCode);
+    }
+
+    // Envoie avec le jeton de l'utilisateur. Si wuzapi ne le connaît pas (401),
+    // on crée l'utilisateur via l'API admin puis on réessaie une fois.
+    private async Task<HttpResponseMessage> EnvoyerAsync(HttpMethod methode, string chemin, object? corps, CancellationToken ct)
+    {
+        var rep = await EnvoyerUneFoisAsync(methode, chemin, corps, ct);
+        if (rep.StatusCode != HttpStatusCode.Unauthorized) return rep;
+
+        await CreerUtilisateurAsync(ct);
+        return await EnvoyerUneFoisAsync(methode, chemin, corps, ct);
+    }
+
+    private Task<HttpResponseMessage> EnvoyerUneFoisAsync(HttpMethod methode, string chemin, object? corps, CancellationToken ct)
+    {
+        var req = new HttpRequestMessage(methode, chemin);
+        req.Headers.Add("token", _opt.UserToken);
+        if (corps is not null) req.Content = JsonContent.Create(corps, options: Json);
+        return _http.SendAsync(req, ct);
+    }
+
+    private async Task CreerUtilisateurAsync(CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(_opt.AdminToken))
+            throw new InvalidOperationException("La variable WUZAPI_ADMIN_TOKEN est absente.");
+
+        var req = new HttpRequestMessage(HttpMethod.Post, "/admin/users");
+        req.Headers.TryAddWithoutValidation("Authorization", _opt.AdminToken);
+        req.Content = JsonContent.Create(
+            new { name = _opt.UserName, token = _opt.UserToken, events = "Message" }, options: Json);
+
+        var rep = await _http.SendAsync(req, ct);
+        rep.EnsureSuccessStatusCode();
+        _log.LogInformation("Utilisateur wuzapi {Nom} créé", _opt.UserName);
+    }
+
+    private static async Task<T?> LireAsync<T>(HttpResponseMessage rep, CancellationToken ct)
+    {
+        var enveloppe = await rep.Content.ReadFromJsonAsync<Enveloppe<T>>(Json, ct);
+        return enveloppe is null ? default : enveloppe.Data;
+    }
+}
+
+// Forme des réponses wuzapi : { "code": 200, "data": { ... }, "success": true }
+internal class Enveloppe<T>
+{
+    public T? Data { get; set; }
+}
+
+internal class DonneesStatut
+{
+    public bool Connected { get; set; }
+    public bool LoggedIn { get; set; }
+}
+
+internal class DonneesQr
+{
+    public string? QRCode { get; set; }
+}

@@ -1,0 +1,38 @@
+@model ConnexionWhatsAppViewModel
+@{
+    ViewData["Title"] = "Connexion WhatsApp";
+}
+
+<h1 class="h3 mb-3">Connexion WhatsApp</h1>
+
+@if (Model.Erreur is not null)
+{
+    <div class="alert alert-danger">@Model.Erreur</div>
+}
+else if (Model.Lie)
+{
+    <div class="alert alert-success">WhatsApp est connecté. L'agent peut répondre à vos clients.</div>
+    <form asp-action="Deconnecter" method="post">
+        <button type="submit" class="btn btn-outline-danger">Déconnecter le numéro</button>
+    </form>
+}
+else
+{
+    <p>Sur votre téléphone : WhatsApp &gt; Appareils connectés &gt; Connecter un appareil, puis scannez ce code.</p>
+    if (Model.Qr is not null)
+    {
+        <img src="@Model.Qr" alt="QR code WhatsApp" width="280" height="280" />
+    }
+    else
+    {
+        <p class="text-muted">Préparation du QR code…</p>
+    }
+    <p class="text-muted small mt-2">La page se rafraîchit automatiquement.</p>
+}
+
+@section Scripts {
+    @if (!Model.Lie)
+    {
+        <script>setTimeout(function () { location.reload(); }, 5000);</script>
+    }
+}

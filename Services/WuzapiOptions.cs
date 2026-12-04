@@ -1,0 +1,10 @@
+namespace Agent24.Services;
+
+public class WuzapiOptions
+{
+    public string BaseUrl { get; set; } = "http://localhost:8080";
+    public string UserName { get; set; } = "commerce";
+    public string UserToken { get; set; } = "";
+    // Lu depuis la variable d'environnement WUZAPI_ADMIN_TOKEN (secret Codespaces).
+    public string AdminToken { get; set; } = "";
+}
