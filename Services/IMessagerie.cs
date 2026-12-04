@@ -11,6 +11,12 @@ public interface IMessagerie
     Task ConfigurerWebhookAsync(CancellationToken ct = default);
     /// <summary>Retourne le QR code (data URI PNG) ou null s'il n'est pas encore prêt.</summary>
     Task<string?> ObtenirQrAsync(CancellationToken ct = default);
+    /// <summary>
+    /// Envoie un texte. "numero" est l'identifiant complet du chat tel que reçu (ex. 1646...@lid).
+    /// Retourne l'identifiant du message envoyé, ou null si wuzapi ne le renvoie pas.
+    /// Lève une exception si l'envoi échoue.
+    /// </summary>
+    Task<string?> EnvoyerTexteAsync(string numero, string texte, CancellationToken ct = default);
     /// <summary>Délie le numéro : il faudra rescanner un QR code.</summary>
     Task DeconnecterAsync(CancellationToken ct = default);
 }

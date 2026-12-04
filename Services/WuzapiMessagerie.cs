@@ -63,6 +63,16 @@ public class WuzapiMessagerie : IMessagerie
         return string.IsNullOrEmpty(donnees?.QRCode) ? null : donnees.QRCode;
     }
 
+    public async Task<string?> EnvoyerTexteAsync(string numero, string texte, CancellationToken ct = default)
+    {
+        // Phone : identifiant complet du chat (@lid ou @s.whatsapp.net) ou chiffres du numéro international.
+        var rep = await EnvoyerAsync(HttpMethod.Post, "/chat/send/text", new { phone = numero, body = texte }, ct);
+        rep.EnsureSuccessStatusCode();
+
+        var donnees = await LireAsync<DonneesEnvoi>(rep, ct);
+        return string.IsNullOrEmpty(donnees?.Id) ? null : donnees.Id;
+    }
+
     public async Task DeconnecterAsync(CancellationToken ct = default)
     {
         var rep = await EnvoyerAsync(HttpMethod.Post, "/session/logout", null, ct);
@@ -126,4 +136,9 @@ internal class DonneesStatut
 internal class DonneesQr
 {
     public string? QRCode { get; set; }
+}
+
+internal class DonneesEnvoi
+{
+    public string? Id { get; set; }
 }
