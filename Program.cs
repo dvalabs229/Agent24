@@ -11,6 +11,7 @@ builder.Services.AddControllersWithViews();
 // Base de données SQLite (chaîne de connexion "Defaut" dans appsettings.json).
 builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("Defaut")));
+builder.Services.AddScoped<IServiceMessages, ServiceMessages>();
 
 // wuzapi : le jeton admin et la clé HMAC viennent des secrets Codespaces
 // WUZAPI_ADMIN_TOKEN et WUZAPI_HMAC_KEY.
