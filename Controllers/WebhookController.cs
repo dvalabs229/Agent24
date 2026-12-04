@@ -13,11 +13,13 @@ public class WebhookController : Controller
 
     // Étape 2a : on lit le corps brut (JSON, formulaire ou autre) sans le
     // désérialiser, on journalise tout, et on répond 200 tout de suite.
+    // Attention : cette action ne doit avoir AUCUN paramètre. Sinon MVC lance sa
+    // liaison de modèle, qui consomme le corps des requêtes de type formulaire.
     [HttpPost("/webhook/wuzapi")]
-    public async Task<IActionResult> Wuzapi(CancellationToken ct)
+    public async Task<IActionResult> Wuzapi()
     {
         using var lecteur = new StreamReader(Request.Body);
-        var corps = await lecteur.ReadToEndAsync(ct);
+        var corps = await lecteur.ReadToEndAsync(HttpContext.RequestAborted);
 
         var entetes = string.Join("\n", Request.Headers.Select(h => $"  {h.Key}: {h.Value}"));
 
