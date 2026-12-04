@@ -30,10 +30,27 @@ public class WuzapiMessagerie : IMessagerie
 
     public async Task ConnecterAsync(CancellationToken ct = default)
     {
+        await ConfigurerWebhookAsync(ct);
+
         var rep = await EnvoyerAsync(HttpMethod.Post, "/session/connect",
             new { subscribe = new[] { "Message" }, immediate = true }, ct);
         if (!rep.IsSuccessStatusCode)
             _log.LogWarning("wuzapi /session/connect a répondu {Code}", (int)rep.StatusCode);
+    }
+
+    public async Task ConfigurerWebhookAsync(CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(_opt.WebhookUrl))
+        {
+            _log.LogWarning("Wuzapi:WebhookUrl est vide : le webhook n'est pas configuré.");
+            return;
+        }
+
+        var rep = await EnvoyerAsync(HttpMethod.Post, "/webhook", new { webhookURL = _opt.WebhookUrl }, ct);
+        if (rep.IsSuccessStatusCode)
+            _log.LogInformation("Webhook wuzapi défini sur {Url}", _opt.WebhookUrl);
+        else
+            _log.LogWarning("wuzapi /webhook a répondu {Code}", (int)rep.StatusCode);
     }
 
     public async Task<string?> ObtenirQrAsync(CancellationToken ct = default)
@@ -78,7 +95,7 @@ public class WuzapiMessagerie : IMessagerie
         var req = new HttpRequestMessage(HttpMethod.Post, "/admin/users");
         req.Headers.TryAddWithoutValidation("Authorization", _opt.AdminToken);
         req.Content = JsonContent.Create(
-            new { name = _opt.UserName, token = _opt.UserToken, events = "Message" }, options: Json);
+            new { name = _opt.UserName, token = _opt.UserToken, webhook = _opt.WebhookUrl, events = "Message" }, options: Json);
 
         var rep = await _http.SendAsync(req, ct);
         rep.EnsureSuccessStatusCode();

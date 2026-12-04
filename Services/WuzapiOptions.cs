@@ -5,6 +5,8 @@ public class WuzapiOptions
     public string BaseUrl { get; set; } = "http://localhost:8080";
     public string UserName { get; set; } = "commerce";
     public string UserToken { get; set; } = "";
+    // URL que wuzapi appelle (POST) pour chaque événement reçu.
+    public string WebhookUrl { get; set; } = "";
     // Lu depuis la variable d'environnement WUZAPI_ADMIN_TOKEN (secret Codespaces).
     public string AdminToken { get; set; } = "";
 }

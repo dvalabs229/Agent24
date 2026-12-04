@@ -20,6 +20,19 @@ builder.Services.AddHttpClient<IMessagerie, WuzapiMessagerie>((sp, client) =>
 
 var app = builder.Build();
 
+// Au démarrage, on dit à wuzapi où envoyer les événements (webhook).
+// Si wuzapi n'est pas joignable, on journalise l'erreur sans arrêter l'application.
+try
+{
+    using var scope = app.Services.CreateScope();
+    var messagerie = scope.ServiceProvider.GetRequiredService<IMessagerie>();
+    await messagerie.ConfigurerWebhookAsync();
+}
+catch (Exception ex)
+{
+    app.Logger.LogError(ex, "Impossible de configurer le webhook wuzapi au démarrage");
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
