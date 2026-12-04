@@ -5,11 +5,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
 
-// wuzapi : le jeton admin vient du secret Codespaces WUZAPI_ADMIN_TOKEN.
+// wuzapi : le jeton admin et la clé HMAC viennent des secrets Codespaces
+// WUZAPI_ADMIN_TOKEN et WUZAPI_HMAC_KEY.
 builder.Services.Configure<WuzapiOptions>(o =>
 {
     builder.Configuration.GetSection("Wuzapi").Bind(o);
     o.AdminToken = builder.Configuration["WUZAPI_ADMIN_TOKEN"] ?? "";
+    o.HmacKey = builder.Configuration["WUZAPI_HMAC_KEY"] ?? "";
 });
 builder.Services.AddHttpClient<IMessagerie, WuzapiMessagerie>((sp, client) =>
 {
