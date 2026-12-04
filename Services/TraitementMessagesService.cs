@@ -9,6 +9,10 @@ public class TraitementMessagesService : BackgroundService
     private const int MaxEssais = 3;
     private static readonly TimeSpan DelaiNouvelEssai = TimeSpan.FromSeconds(5);
 
+    // Prompt minimal pour l'instant (la fiche du commerce viendra plus tard).
+    private const string PromptSysteme =
+        "Tu es un assistant commercial sur WhatsApp. Réponds brièvement, dans la langue du client.";
+
     private readonly FileMessages _file;
     private readonly IServiceScopeFactory _scopes;
     private readonly ILogger<TraitementMessagesService> _log;
@@ -76,6 +80,7 @@ public class TraitementMessagesService : BackgroundService
         using var scope = _scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var messagerie = scope.ServiceProvider.GetRequiredService<IMessagerie>();
+        var llm = scope.ServiceProvider.GetRequiredService<IFournisseurLlm>();
 
         var message = await db.Messages
             .Include(m => m.Conversation)
@@ -92,10 +97,10 @@ public class TraitementMessagesService : BackgroundService
             return;
         }
 
-        // Pour l'instant : un écho (le LLM viendra plus tard).
-        // Si l'envoi échoue, l'exception remonte : c'est le mécanisme de nouvel essai qui prend le relais.
+        // Réponse du LLM, avec pour l'instant uniquement le message courant.
+        // Si le LLM ou l'envoi échoue, l'exception remonte : c'est le mécanisme de nouvel essai qui prend le relais.
         var conversation = message.Conversation;
-        var texteReponse = "Écho : " + message.Texte;
+        var texteReponse = await llm.RepondreAsync(PromptSysteme, new[] { new MessageLlm("user", message.Texte) }, ct);
         var idEnvoi = await messagerie.EnvoyerTexteAsync(conversation.NumeroClient, texteReponse, ct);
 
         // Le message sortant, la conversation et le message entrant sont enregistrés ensemble.
@@ -113,7 +118,7 @@ public class TraitementMessagesService : BackgroundService
         message.Traite = true;
         await db.SaveChangesAsync(ct);
 
-        _log.LogInformation("Message {Id} traité : écho envoyé à {Client}", message.Id, conversation.NumeroClient);
+        _log.LogInformation("Message {Id} traité : réponse envoyée à {Client}", message.Id, conversation.NumeroClient);
     }
 
     // Échec : on compte l'essai, puis on réessaie dans quelques secondes ou on abandonne.

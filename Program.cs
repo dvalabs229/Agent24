@@ -25,6 +25,30 @@ builder.Services.Configure<WuzapiOptions>(o =>
     o.AdminToken = builder.Configuration["WUZAPI_ADMIN_TOKEN"] ?? "";
     o.HmacKey = builder.Configuration["WUZAPI_HMAC_KEY"] ?? "";
 });
+// LLM : "Claude" (Anthropic) ou "Nvidia" (API gratuite pour le développement), selon Llm:Fournisseur.
+// Les clés viennent des secrets Codespaces ANTHROPIC_API_KEY et NVIDIA_API_KEY.
+builder.Services.Configure<LlmOptions>(o =>
+{
+    builder.Configuration.GetSection("Llm").Bind(o);
+    o.ApiKey = builder.Configuration["ANTHROPIC_API_KEY"] ?? "";
+    o.NvidiaApiKey = builder.Configuration["NVIDIA_API_KEY"] ?? "";
+});
+if (builder.Configuration["Llm:Fournisseur"] == "Nvidia")
+{
+    builder.Services.AddHttpClient<IFournisseurLlm, NvidiaFournisseurLlm>(client =>
+    {
+        client.BaseAddress = new Uri("https://integrate.api.nvidia.com/v1/");
+        client.Timeout = TimeSpan.FromSeconds(60); // l'API gratuite peut être plus lente
+    });
+}
+else
+{
+    builder.Services.AddHttpClient<IFournisseurLlm, ClaudeFournisseurLlm>(client =>
+    {
+        client.BaseAddress = new Uri("https://api.anthropic.com/");
+        client.Timeout = TimeSpan.FromSeconds(30);
+    });
+}
 builder.Services.AddHttpClient<IMessagerie, WuzapiMessagerie>((sp, client) =>
 {
     var o = sp.GetRequiredService<IOptions<WuzapiOptions>>().Value;
