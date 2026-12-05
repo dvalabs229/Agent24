@@ -119,16 +119,18 @@ public class ConversationsController : Controller
             }
             catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
             {
-                _log.LogWarning(ex, "Envoi manuel impossible vers {Client}", conversation.NumeroClient);
+                _log.LogWarning(ex, "Envoi manuel impossible (conversation {ConversationId})", conversation.Id);
                 ModelState.AddModelError("",
                     "Le message n'a pas été envoyé : wuzapi est injoignable ou WhatsApp n'est pas connecté. " +
                     "Vérifiez que wuzapi est démarré (port 8080) et que le numéro est lié (page WhatsApp), puis réessayez.");
             }
             catch (InvalidOperationException ex)
             {
-                // Par exemple : variable WUZAPI_ADMIN_TOKEN absente.
-                _log.LogWarning(ex, "Envoi manuel impossible vers {Client}", conversation.NumeroClient);
-                ModelState.AddModelError("", "Le message n'a pas été envoyé : " + ex.Message);
+                // Par exemple : variable WUZAPI_ADMIN_TOKEN absente ou commerce sans session wuzapi.
+                // Le détail reste dans le journal : il n'est jamais affiché au commerçant.
+                _log.LogWarning(ex, "Envoi manuel impossible (conversation {ConversationId})", conversation.Id);
+                ModelState.AddModelError("",
+                    "Le message n'a pas été envoyé : la connexion WhatsApp de votre commerce n'est pas disponible. Réessayez dans quelques instants.");
             }
         }
 

@@ -8,11 +8,13 @@ public class WhatsappController : Controller
 {
     private readonly IMessagerie _messagerie;
     private readonly ICommerceCourant _commerceCourant;
+    private readonly ILogger<WhatsappController> _log;
 
-    public WhatsappController(IMessagerie messagerie, ICommerceCourant commerceCourant)
+    public WhatsappController(IMessagerie messagerie, ICommerceCourant commerceCourant, ILogger<WhatsappController> log)
     {
         _messagerie = messagerie;
         _commerceCourant = commerceCourant;
+        _log = log;
     }
 
     public async Task<IActionResult> Index(CancellationToken ct)
@@ -38,7 +40,10 @@ public class WhatsappController : Controller
         }
         catch (InvalidOperationException ex)
         {
-            vm.Erreur = ex.Message;
+            // Le détail (variable absente, commerce sans session wuzapi...) reste dans le journal :
+            // il n'est jamais affiché au commerçant.
+            _log.LogWarning(ex, "Connexion WhatsApp indisponible (commerce {CommerceId})", commerce.Id);
+            vm.Erreur = "La connexion WhatsApp est momentanément indisponible. Réessayez dans quelques instants.";
         }
 
         return View(vm);

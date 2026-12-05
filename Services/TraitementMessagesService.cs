@@ -136,7 +136,7 @@ public class TraitementMessagesService : BackgroundService
         message.Traite = true;
         await db.SaveChangesAsync(ct);
 
-        _log.LogInformation("Message {Id} traité : réponse envoyée à {Client}", message.Id, conversation.NumeroClient);
+        _log.LogInformation("Message {Id} traité : réponse envoyée (conversation {ConversationId})", message.Id, conversation.Id);
     }
 
     // Les derniers messages de la conversation, du plus ancien au plus récent, jusqu'au message courant inclus.

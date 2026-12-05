@@ -20,6 +20,10 @@ builder.Services.AddControllersWithViews(o =>
     // Chaque POST doit porter un jeton anti-falsification (les formulaires Razor l'ajoutent tout seuls),
     // sauf les actions marquées [IgnoreAntiforgeryToken] (le webhook wuzapi).
     o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+
+    // Pages sans cache (navigateur ou proxy) : après déconnexion, le bouton Retour ne ré-affiche pas
+    // les conversations ni le QR code d'un commerçant sur un appareil partagé.
+    o.Filters.Add(new ResponseCacheAttribute { NoStore = true, Location = ResponseCacheLocation.None });
 });
 
 // Base de données SQLite (chaîne de connexion "Defaut" dans appsettings.json).
@@ -51,6 +55,8 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.ExpireTimeSpan = TimeSpan.FromDays(14);
     o.SlidingExpiration = true;
     o.Cookie.HttpOnly = true;
+    // Hors développement, le cookie de session n'est envoyé qu'en HTTPS (même derrière un proxy qui fait le HTTPS).
+    o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 });
 
 builder.Services.AddScoped<IServiceMessages, ServiceMessages>();

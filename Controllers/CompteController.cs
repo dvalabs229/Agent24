@@ -48,11 +48,17 @@ public class CompteController : Controller
         await using var transaction = await _db.Database.BeginTransactionAsync();
 
         // Reprise des données de la v1 : un commerce que personne ne possède encore est donné
-        // au premier inscrit (le nom saisi ne l'écrase pas). Sinon, on crée un nouveau commerce.
-        var commerce = await _db.Commerces
-            .Where(c => !_db.Users.Any(u => u.CommerceId == c.Id))
-            .OrderBy(c => c.Id)
-            .FirstOrDefaultAsync();
+        // au TOUT PREMIER compte de l'application (le nom saisi ne l'écrase pas). Dès qu'un compte existe,
+        // chaque inscription crée son propre commerce : un nouvel inscrit ne reçoit jamais un commerce
+        // (conversations, numéro WhatsApp) qu'il n'a pas créé, même si un commerce est sans propriétaire.
+        Commerce? commerce = null;
+        if (!await _db.Users.AnyAsync())
+        {
+            commerce = await _db.Commerces
+                .Where(c => !_db.Users.Any(u => u.CommerceId == c.Id))
+                .OrderBy(c => c.Id)
+                .FirstOrDefaultAsync();
+        }
 
         if (commerce is null)
         {
