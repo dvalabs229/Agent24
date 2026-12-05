@@ -170,6 +170,18 @@ using (var scope = app.Services.CreateScope())
                 "Commerce {CommerceId} : session wuzapi {Nom} reprise de la v1", commerceAReprendre.Id, commerceAReprendre.NomSessionWuzapi);
         }
     }
+
+    // Les autres commerces créés avant l'étape 12a n'ont pas non plus de session wuzapi : chacun reçoit la sienne
+    // (nom "commerce-<Id>" et jeton aléatoire), comme à la création. Ne fait rien si tous en ont une.
+    var sansSession = db.Commerces
+        .Where(c => string.IsNullOrEmpty(c.NomSessionWuzapi) || string.IsNullOrEmpty(c.TokenWuzapi))
+        .ToList();
+    foreach (var autre in sansSession)
+    {
+        autre.GenererSessionWuzapi();
+        app.Logger.LogInformation("Commerce {CommerceId} : session wuzapi {Nom} générée", autre.Id, autre.NomSessionWuzapi);
+    }
+    if (sansSession.Count > 0) db.SaveChanges();
 }
 
 // Au démarrage, on dit à wuzapi où envoyer les événements (webhook), pour chaque commerce qui a une session wuzapi.
