@@ -240,6 +240,7 @@ app.MapGet("/health", () => Results.Ok(new { statut = "ok" }));
 
 // La racine du site (/) affiche la vitrine. Les autres adresses gardent la route par défaut :
 // /Home reste le tableau de bord, /Conversations, /Commerce, etc. ne changent pas.
+// Pas de contrôleur par défaut dans la route suivante : sinon Home/Index s'écrirait « / » (boucle de redirection).
 app.MapControllerRoute(
     name: "racine",
     pattern: "",
@@ -248,7 +249,7 @@ app.MapControllerRoute(
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}")
+    pattern: "{controller}/{action=Index}/{id?}")
     .WithStaticAssets();
 
 app.Run();
