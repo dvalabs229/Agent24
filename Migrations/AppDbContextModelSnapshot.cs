@@ -100,7 +100,19 @@ namespace Agent24.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("NomSessionWuzapi")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TokenWuzapi")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("NomSessionWuzapi")
+                        .IsUnique();
+
+                    b.HasIndex("TokenWuzapi")
+                        .IsUnique();
 
                     b.ToTable("Commerces");
                 });
@@ -166,9 +178,7 @@ namespace Agent24.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ConversationId");
-
-                    b.HasIndex("IdExterne")
+                    b.HasIndex("ConversationId", "IdExterne")
                         .IsUnique();
 
                     b.ToTable("Messages");
