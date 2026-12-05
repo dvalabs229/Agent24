@@ -97,6 +97,16 @@ public class TraitementMessagesService : BackgroundService
             return;
         }
 
+        // Conversation en mode Humain : le commerçant répond lui-même. Le message reste enregistré,
+        // mais l'agent n'appelle pas le LLM et ne répond pas.
+        if (message.Conversation.Mode == ModeConversation.Humain)
+        {
+            message.Traite = true;
+            await db.SaveChangesAsync(ct);
+            _log.LogInformation("Message {Id} : conversation en mode Humain, l'agent ne répond pas", message.Id);
+            return;
+        }
+
         // Réponse du LLM : prompt du commerçant + derniers messages de la conversation (message courant inclus).
         // Si le LLM ou l'envoi échoue, l'exception remonte : c'est le mécanisme de nouvel essai qui prend le relais.
         var conversation = message.Conversation;

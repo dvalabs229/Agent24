@@ -1,5 +1,6 @@
 using Agent24.Data;
 using Agent24.Models;
+using Agent24.Services;
 using Agent24.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,10 +12,14 @@ public class ConversationsController : Controller
     private const int LongueurApercu = 60;
 
     private readonly AppDbContext _db;
+    private readonly IMessagerie _messagerie;
+    private readonly ILogger<ConversationsController> _log;
 
-    public ConversationsController(AppDbContext db)
+    public ConversationsController(AppDbContext db, IMessagerie messagerie, ILogger<ConversationsController> log)
     {
         _db = db;
+        _messagerie = messagerie;
+        _log = log;
     }
 
     public async Task<IActionResult> Index(CancellationToken ct)
@@ -50,17 +55,97 @@ public class ConversationsController : Controller
 
     public async Task<IActionResult> Detail(int id, CancellationToken ct)
     {
-        var commerceId = await ObtenirCommerceIdAsync(ct);
-        if (commerceId is null) return NotFound();
+        var vm = await ChargerDetailAsync(id, ct);
+        if (vm is null) return NotFound();
+        return View(vm);
+    }
 
-        // Le filtre sur CommerceId empêche d'ouvrir la conversation d'un autre commerce.
-        // Messages triés par Id : c'est l'ordre d'enregistrement, le même que celui vu par le LLM.
-        var vm = await _db.Conversations
+    // Le mode voulu vient du formulaire (et non une simple bascule) : un double clic ou une page
+    // devenue périmée ne peuvent pas inverser ce que le commerçant a demandé.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangerMode(int id, ModeConversation mode, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(mode)) return BadRequest();
+
+        var conversation = await ObtenirConversationAsync(id, ct);
+        if (conversation is null) return NotFound();
+
+        conversation.Mode = mode;
+        await _db.SaveChangesAsync(ct);
+
+        return RedirectToAction(nameof(Detail), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EnvoyerManuel(
+        int id, [FromForm(Name = nameof(DetailConversationViewModel.Envoi))] EnvoiManuelViewModel envoi, CancellationToken ct)
+    {
+        var conversation = await ObtenirConversationAsync(id, ct);
+        if (conversation is null) return NotFound();
+
+        if (ModelState.IsValid)
+        {
+            var texte = envoi.Texte.Trim();
+            try
+            {
+                // On enregistre seulement si wuzapi a accepté le message.
+                var idEnvoi = await _messagerie.EnvoyerTexteAsync(conversation.NumeroClient, texte, ct);
+
+                var maintenant = DateTime.UtcNow;
+                _db.Messages.Add(new Message
+                {
+                    ConversationId = conversation.Id,
+                    IdExterne = idEnvoi,
+                    Sens = SensMessage.Sortant,
+                    Texte = texte,
+                    DateMessage = maintenant,
+                    Traite = true
+                });
+                conversation.DateDernierMessage = maintenant;
+                conversation.Mode = ModeConversation.Humain; // le commerçant prend la main
+                await _db.SaveChangesAsync(ct);
+
+                TempData["Confirmation"] = "Message envoyé. La conversation est en mode Humain : l'agent ne répond plus.";
+                return RedirectToAction(nameof(Detail), new { id });
+            }
+            catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+            {
+                _log.LogWarning(ex, "Envoi manuel impossible vers {Client}", conversation.NumeroClient);
+                ModelState.AddModelError("",
+                    "Le message n'a pas été envoyé : wuzapi est injoignable ou WhatsApp n'est pas connecté. " +
+                    "Vérifiez que wuzapi est démarré (port 8080) et que le numéro est lié (page WhatsApp), puis réessayez.");
+            }
+            catch (InvalidOperationException ex)
+            {
+                // Par exemple : variable WUZAPI_ADMIN_TOKEN absente.
+                _log.LogWarning(ex, "Envoi manuel impossible vers {Client}", conversation.NumeroClient);
+                ModelState.AddModelError("", "Le message n'a pas été envoyé : " + ex.Message);
+            }
+        }
+
+        // Formulaire invalide ou envoi échoué : on réaffiche la page, avec le texte déjà saisi.
+        var vm = await ChargerDetailAsync(id, ct);
+        if (vm is null) return NotFound();
+        vm.Envoi = envoi ?? new EnvoiManuelViewModel();
+        return View(nameof(Detail), vm);
+    }
+
+    // Le filtre sur CommerceId empêche d'ouvrir la conversation d'un autre commerce.
+    // Messages triés par Id : c'est l'ordre d'enregistrement, le même que celui vu par le LLM.
+    private async Task<DetailConversationViewModel?> ChargerDetailAsync(int id, CancellationToken ct)
+    {
+        var commerceId = await ObtenirCommerceIdAsync(ct);
+        if (commerceId is null) return null;
+
+        return await _db.Conversations
             .Where(c => c.Id == id && c.CommerceId == commerceId)
             .Select(c => new DetailConversationViewModel
             {
                 Id = c.Id,
                 NumeroClient = c.NumeroClient,
+                Mode = c.Mode,
                 Messages = c.Messages
                     .OrderBy(m => m.Id)
                     .Select(m => new MessageConversationViewModel
@@ -72,9 +157,16 @@ public class ConversationsController : Controller
                     .ToList()
             })
             .FirstOrDefaultAsync(ct);
+    }
 
-        if (vm is null) return NotFound();
-        return View(vm);
+    // L'entité (suivie par EF) d'une conversation du commerce courant, ou null.
+    private async Task<Conversation?> ObtenirConversationAsync(int id, CancellationToken ct)
+    {
+        var commerceId = await ObtenirCommerceIdAsync(ct);
+        if (commerceId is null) return null;
+
+        return await _db.Conversations
+            .FirstOrDefaultAsync(c => c.Id == id && c.CommerceId == commerceId, ct);
     }
 
     // Version 1 : un seul commerce, le premier de la base. Plus tard, ce sera le commerce de l'utilisateur connecté.
