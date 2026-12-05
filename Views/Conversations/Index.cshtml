@@ -1,0 +1,50 @@
+@model List<ConversationResumeViewModel>
+@{
+    ViewData["Title"] = "Conversations";
+}
+
+<h1 class="h3 mb-3">Conversations</h1>
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-info">
+        Aucune conversation pour le moment. Dès qu'un client écrit à votre numéro WhatsApp, sa conversation apparaît ici.
+    </div>
+}
+else
+{
+    <p class="text-muted small">Les heures sont en UTC. Rechargez la page pour voir les nouveaux messages.</p>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Client</th>
+                    <th>Dernier message</th>
+                    <th>Date</th>
+                    <th>Mode</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var c in Model)
+                {
+                    <tr>
+                        <td><a asp-action="Detail" asp-route-id="@c.Id">@c.NumeroClient</a></td>
+                        <td>@c.ApercuDernierMessage</td>
+                        <td class="text-nowrap">@c.DateDernierMessage.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>
+                            @if (c.Mode == ModeConversation.Humain)
+                            {
+                                <span class="badge bg-warning text-dark">Humain</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">Auto</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
