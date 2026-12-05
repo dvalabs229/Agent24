@@ -35,6 +35,7 @@ public class ConversationsController : Controller
             {
                 c.Id,
                 c.NumeroClient,
+                c.NomClient,
                 c.Mode,
                 c.DateDernierMessage,
                 DernierTexte = c.Messages.OrderByDescending(m => m.Id).Select(m => m.Texte).FirstOrDefault()
@@ -44,7 +45,7 @@ public class ConversationsController : Controller
         var vm = lignes.Select(l => new ConversationResumeViewModel
         {
             Id = l.Id,
-            NumeroClient = l.NumeroClient,
+            NomAffichage = NomAffichage(l.NomClient, l.NumeroClient),
             ApercuDernierMessage = Apercu(l.DernierTexte),
             DateDernierMessage = l.DateDernierMessage,
             Mode = l.Mode
@@ -139,13 +140,14 @@ public class ConversationsController : Controller
         var commerceId = await ObtenirCommerceIdAsync(ct);
         if (commerceId is null) return null;
 
-        return await _db.Conversations
+        var conversation = await _db.Conversations
             .Where(c => c.Id == id && c.CommerceId == commerceId)
-            .Select(c => new DetailConversationViewModel
+            .Select(c => new
             {
-                Id = c.Id,
-                NumeroClient = c.NumeroClient,
-                Mode = c.Mode,
+                c.Id,
+                c.NumeroClient,
+                c.NomClient,
+                c.Mode,
                 Messages = c.Messages
                     .OrderBy(m => m.Id)
                     .Select(m => new MessageConversationViewModel
@@ -157,6 +159,16 @@ public class ConversationsController : Controller
                     .ToList()
             })
             .FirstOrDefaultAsync(ct);
+
+        if (conversation is null) return null;
+
+        return new DetailConversationViewModel
+        {
+            Id = conversation.Id,
+            NomAffichage = NomAffichage(conversation.NomClient, conversation.NumeroClient),
+            Mode = conversation.Mode,
+            Messages = conversation.Messages
+        };
     }
 
     // L'entité (suivie par EF) d'une conversation du commerce courant, ou null.
@@ -176,6 +188,16 @@ public class ConversationsController : Controller
             .OrderBy(c => c.Id)
             .Select(c => (int?)c.Id)
             .FirstOrDefaultAsync(ct);
+    }
+
+    // Ce que le commerçant voit : le nom du client s'il est connu, sinon son identifiant WhatsApp
+    // sans le suffixe (@s.whatsapp.net ou @lid). Affichage seulement : NumeroClient reste intact en base.
+    private static string NomAffichage(string? nomClient, string numeroClient)
+    {
+        if (!string.IsNullOrWhiteSpace(nomClient)) return nomClient.Trim();
+
+        var arobase = numeroClient.IndexOf('@');
+        return arobase > 0 ? numeroClient[..arobase] : numeroClient;
     }
 
     // Aperçu sur une seule ligne, limité à 60 caractères.

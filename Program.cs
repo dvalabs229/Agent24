@@ -13,6 +13,9 @@ builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("Defaut")));
 builder.Services.AddScoped<IServiceMessages, ServiceMessages>();
 
+// Conversion des heures (stockées en UTC) vers le fuseau FuseauHoraire de appsettings.json, pour l'affichage.
+builder.Services.AddSingleton<ConvertisseurHeure>();
+
 // File en mémoire des messages à traiter + service d'arrière-plan qui la lit.
 builder.Services.AddSingleton<FileMessages>();
 builder.Services.AddHostedService<TraitementMessagesService>();

@@ -115,7 +115,7 @@ public class WebhookController : Controller
         // 5. Enregistrement unique. On ne passe pas RequestAborted : même si wuzapi raccroche,
         // on termine l'enregistrement plutôt que de perdre le message.
         var enregistre = await _messages.EnregistrerEntrantAsync(
-            msg.Chat!, msg.IdMessage, msg.Texte, msg.DateMessage ?? DateTime.UtcNow);
+            msg.Chat!, msg.NomClient, msg.IdMessage, msg.Texte, msg.DateMessage ?? DateTime.UtcNow);
 
         if (enregistre is null)
             _log.LogInformation("Message {Id} déjà enregistré : doublon ignoré", msg.IdMessage);
@@ -136,6 +136,7 @@ public class WebhookController : Controller
         string? TypeEvenement = null,
         string? IdMessage = null,
         string? Chat = null,
+        string? NomClient = null,
         string? Texte = null,
         DateTime? DateMessage = null,
         bool DeMoi = false,
@@ -165,6 +166,7 @@ public class WebhookController : Controller
                 TypeEvenement: Chaine(Prop(racine, "type")),
                 IdMessage: Chaine(Prop(info, "ID")),
                 Chat: Chaine(Prop(info, "Chat")),
+                NomClient: Chaine(Prop(info, "PushName")), // nom d'affichage WhatsApp de l'expéditeur
                 Texte: texte,
                 DateMessage: date,
                 DeMoi: Booleen(Prop(info, "IsFromMe")),

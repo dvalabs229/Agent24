@@ -6,7 +6,7 @@
 <a asp-action="Index" class="btn btn-sm btn-outline-secondary mb-3">&larr; Retour aux conversations</a>
 
 <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-    <h1 class="h4 mb-0">@Model.NumeroClient</h1>
+    <h1 class="h4 mb-0">@Model.NomAffichage</h1>
     @if (Model.Mode == ModeConversation.Humain)
     {
         <span class="badge bg-warning text-dark">Humain</span>
@@ -28,7 +28,7 @@
         }
     </form>
 </div>
-<p class="text-muted small">Les heures sont en UTC. Rechargez la page pour voir les nouveaux messages.</p>
+<p class="text-muted small">Rechargez la page pour voir les nouveaux messages.</p>
 
 @if (Model.Mode == ModeConversation.Humain)
 {
@@ -43,10 +43,11 @@
 <div class="d-flex flex-column gap-2 mb-4">
     @foreach (var m in Model.Messages)
     {
+        var heureLocale = Heure.Locale(m.DateMessage);
         <div class="d-flex @(m.Sortant ? "justify-content-end" : "justify-content-start")">
             <div class="rounded-3 px-3 py-2 @(m.Sortant ? "bg-success-subtle" : "bg-light border")" style="max-width: 75%;">
                 <div class="text-break" style="white-space: pre-wrap;">@m.Texte</div>
-                <div class="small text-muted text-end">@m.DateMessage.ToString("HH:mm") · @m.DateMessage.ToString("dd/MM/yyyy")</div>
+                <div class="small text-muted text-end">@heureLocale.ToString("HH:mm") · @heureLocale.ToString("dd/MM/yyyy")</div>
             </div>
         </div>
     }
