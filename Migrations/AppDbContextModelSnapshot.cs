@@ -25,6 +25,9 @@ namespace Agent24.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("CommerceId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("TEXT");
@@ -70,6 +73,8 @@ namespace Agent24.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CommerceId");
 
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
@@ -295,6 +300,17 @@ namespace Agent24.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("Agent24.Models.ApplicationUser", b =>
+                {
+                    b.HasOne("Agent24.Models.Commerce", "Commerce")
+                        .WithMany()
+                        .HasForeignKey("CommerceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Commerce");
                 });
 
             modelBuilder.Entity("Agent24.Models.Conversation", b =>
