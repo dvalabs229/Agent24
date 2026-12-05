@@ -18,7 +18,7 @@ public class ServiceMessages : IServiceMessages
     }
 
     public async Task<Message?> EnregistrerEntrantAsync(
-        string numeroClient, string? nomClient, string idExterne, string texte, DateTime dateMessage,
+        int commerceId, string numeroClient, string? nomClient, string idExterne, string texte, DateTime dateMessage,
         CancellationToken ct = default)
     {
         // Un nom vide équivaut à "pas de nom" : il ne doit jamais effacer un nom déjà connu.
@@ -27,21 +27,20 @@ public class ServiceMessages : IServiceMessages
         await Verrou.WaitAsync(ct);
         try
         {
-            // 1. Doublon déjà connu ?
-            if (await _db.Messages.AnyAsync(m => m.IdExterne == idExterne, ct))
-                return null;
-
-            // 2. Conversation du client pour l'unique commerce (créé au démarrage de l'application).
-            var commerce = await _db.Commerces.OrderBy(c => c.Id).FirstAsync(ct);
-
+            // 1. Conversation du client chez ce commerce.
             var conversation = await _db.Conversations.FirstOrDefaultAsync(
-                c => c.CommerceId == commerce.Id && c.NumeroClient == numeroClient, ct);
+                c => c.CommerceId == commerceId && c.NumeroClient == numeroClient, ct);
+
+            // 2. Doublon déjà connu dans cette conversation ? (Sans conversation, il ne peut pas y en avoir.)
+            if (conversation is not null
+                && await _db.Messages.AnyAsync(m => m.ConversationId == conversation.Id && m.IdExterne == idExterne, ct))
+                return null;
 
             if (conversation is null)
             {
                 conversation = new Conversation
                 {
-                    CommerceId = commerce.Id,
+                    CommerceId = commerceId,
                     NumeroClient = numeroClient,
                     NomClient = nomClient,
                     DateDernierMessage = dateMessage
@@ -77,9 +76,10 @@ public class ServiceMessages : IServiceMessages
             catch (DbUpdateException)
             {
                 // Violation de l'index unique ? Alors une autre requête a enregistré ce message
-                // entre-temps : c'est un doublon. Sinon, c'est une vraie erreur : on la relance.
+                // entre-temps dans cette conversation : c'est un doublon. Sinon, c'est une vraie erreur : on la relance.
                 _db.ChangeTracker.Clear();
-                if (await _db.Messages.AnyAsync(m => m.IdExterne == idExterne, ct))
+                if (await _db.Messages.AnyAsync(m => m.IdExterne == idExterne
+                        && m.Conversation.CommerceId == commerceId && m.Conversation.NumeroClient == numeroClient, ct))
                     return null;
                 throw;
             }

@@ -2,10 +2,12 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Agent24.Data;
 using Agent24.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace Agent24.Controllers;
@@ -16,13 +18,16 @@ public class WebhookController : Controller
     private readonly WuzapiOptions _opt;
     private readonly IServiceMessages _messages;
     private readonly FileMessages _file;
+    private readonly AppDbContext _db;
 
-    public WebhookController(ILogger<WebhookController> log, IOptions<WuzapiOptions> opt, IServiceMessages messages, FileMessages file)
+    public WebhookController(
+        ILogger<WebhookController> log, IOptions<WuzapiOptions> opt, IServiceMessages messages, FileMessages file, AppDbContext db)
     {
         _log = log;
         _opt = opt.Value;
         _messages = messages;
         _file = file;
+        _db = db;
     }
 
     // Attention : cette action ne doit avoir AUCUN paramètre. Sinon MVC lance sa
@@ -61,27 +66,34 @@ public class WebhookController : Controller
             return Unauthorized();
         }
 
-        // 2. Session : on ne traite que les événements de notre utilisateur wuzapi.
-        // Le corps est un formulaire : instanceName=commerce&jsonData=...&userID=...
+        // 2. Commerce : l'événement appartient au commerce dont NomSessionWuzapi est l'instanceName reçu.
+        // Le corps est un formulaire : instanceName=commerce-1&jsonData=...&userID=...
         var champs = QueryHelpers.ParseQuery(corps);
         var instance = champs.TryGetValue("instanceName", out var valeurInstance) ? valeurInstance.ToString() : null;
-        if (!string.Equals(instance, _opt.UserName, StringComparison.Ordinal))
+
+        int? commerceId = null;
+        if (!string.IsNullOrEmpty(instance))
         {
-            _log.LogWarning(
-                "Webhook wuzapi ignoré : session {Instance} différente de la session attendue {Attendue}",
-                instance ?? "(absente)", _opt.UserName);
-            return Ok();
+            commerceId = await _db.Commerces
+                .Where(c => c.NomSessionWuzapi == instance)
+                .Select(c => (int?)c.Id)
+                .FirstOrDefaultAsync(HttpContext.RequestAborted);
         }
 
-        var entetes = string.Join("\n", Request.Headers.Select(h => $"  {h.Key}: {h.Value}"));
-
-        _log.LogInformation(
-            "Webhook wuzapi reçu ({Longueur} caractères)\nEn-têtes :\n{Entetes}\nCorps brut :\n{Corps}",
-            corps.Length, entetes, corps);
+        if (commerceId is null)
+        {
+            _log.LogWarning("Webhook wuzapi ignoré : aucun commerce pour la session {Instance}", instance ?? "(absente)");
+            return Ok();
+        }
 
         // 3. Analyse du message (jamais d'exception : un champ manquant donne simplement null).
         var jsonData = champs.TryGetValue("jsonData", out var valeurJson) ? valeurJson.ToString() : null;
         var msg = LireMessage(jsonData);
+
+        // Une seule ligne par événement, sans aucun contenu : ni texte de message, ni en-tête, ni corps brut.
+        _log.LogInformation(
+            "Webhook wuzapi : commerce {CommerceId}, événement {Type}, message {Id}, {Caracteres} caractère(s)",
+            commerceId, msg.TypeEvenement ?? "(inconnu)", msg.IdMessage ?? "(sans id)", msg.Texte?.Length ?? 0);
 
         // 4. Ce qu'on ignore (réponse 200 + une ligne de journal).
         if (msg.TypeEvenement != "Message")
@@ -121,7 +133,7 @@ public class WebhookController : Controller
         // 5. Enregistrement unique. On ne passe pas RequestAborted : même si wuzapi raccroche,
         // on termine l'enregistrement plutôt que de perdre le message.
         var enregistre = await _messages.EnregistrerEntrantAsync(
-            msg.Chat!, msg.NomClient, msg.IdMessage, msg.Texte, msg.DateMessage ?? DateTime.UtcNow);
+            commerceId.Value, msg.Chat!, msg.NomClient, msg.IdMessage, msg.Texte, msg.DateMessage ?? DateTime.UtcNow);
 
         if (enregistre is null)
             _log.LogInformation("Message {Id} déjà enregistré : doublon ignoré", msg.IdMessage);

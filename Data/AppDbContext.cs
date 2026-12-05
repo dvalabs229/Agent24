@@ -19,10 +19,11 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         // En premier : configure les tables Identity (AspNetUsers, AspNetRoles...).
         base.OnModelCreating(modelBuilder);
 
-        // Un identifiant WhatsApp ne peut être enregistré qu'une fois.
+        // Un identifiant WhatsApp ne peut être enregistré qu'une fois PAR CONVERSATION (et non globalement) :
+        // un message envoyé d'un commerce à un autre porte le même identifiant des deux côtés.
         // SQLite accepte plusieurs valeurs NULL dans un index unique.
         modelBuilder.Entity<Message>()
-            .HasIndex(m => m.IdExterne)
+            .HasIndex(m => new { m.ConversationId, m.IdExterne })
             .IsUnique();
 
         // Enums stockés en texte ("Auto", "Entrant"...) plutôt qu'en nombre.

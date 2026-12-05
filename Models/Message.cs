@@ -7,7 +7,8 @@ public class Message
     public int ConversationId { get; set; }
     public Conversation Conversation { get; set; } = null!;
 
-    // Identifiant du message chez WhatsApp (unique, sert à éviter les doublons).
+    // Identifiant du message chez WhatsApp (unique dans la conversation, sert à éviter les doublons).
+    // Pas unique entre conversations : un même message, envoyé d'un commerce à un autre, a le même identifiant chez les deux.
     public string? IdExterne { get; set; }
 
     public SensMessage Sens { get; set; }
