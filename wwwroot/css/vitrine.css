@@ -148,10 +148,11 @@
 .vitrine .hero .carousel,
 .vitrine .hero .carousel-inner,
 .vitrine .hero .carousel-item { height: 100%; }
-.vitrine .hero .carousel { position: absolute; inset: 0; }
+/* z-index : le carrousel (dont la diapositive active a z-index 1 chez Bootstrap) reste derrière le voile et le texte */
+.vitrine .hero .carousel { position: absolute; inset: 0; z-index: 0; }
 .vitrine .hero .carousel-item img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.vitrine .hero-voile { position: absolute; inset: 0; background: rgba(43, 58, 51, 0.78); }
-.vitrine .hero-contenu { position: relative; padding: 4.5rem 0 5rem; }
+.vitrine .hero-voile { position: absolute; inset: 0; z-index: 1; background: rgba(43, 58, 51, 0.78); }
+.vitrine .hero-contenu { position: relative; z-index: 2; padding: 4.5rem 0 5rem; }
 .vitrine .hero h1 { color: #fff; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.15; max-width: 38rem; margin-bottom: 1.25rem; }
 .vitrine .hero p { font-size: 1.15rem; line-height: 1.6; max-width: 38rem; margin-bottom: 2rem; }
 
