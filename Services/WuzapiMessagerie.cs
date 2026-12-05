@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Agent24.Models;
 using Microsoft.Extensions.Options;
 
 namespace Agent24.Services;
@@ -20,26 +21,26 @@ public class WuzapiMessagerie : IMessagerie
         _log = log;
     }
 
-    public async Task<StatutWhatsApp> ObtenirStatutAsync(CancellationToken ct = default)
+    public async Task<StatutWhatsApp> ObtenirStatutAsync(Commerce commerce, CancellationToken ct = default)
     {
-        var rep = await EnvoyerAsync(HttpMethod.Get, "/session/status", null, ct);
+        var rep = await EnvoyerAsync(commerce, HttpMethod.Get, "/session/status", null, ct);
         rep.EnsureSuccessStatusCode();
         var donnees = await LireAsync<DonneesStatut>(rep, ct);
         return new StatutWhatsApp(donnees?.Connected ?? false, donnees?.LoggedIn ?? false);
     }
 
-    public async Task ConnecterAsync(CancellationToken ct = default)
+    public async Task ConnecterAsync(Commerce commerce, CancellationToken ct = default)
     {
-        await ConfigurerWebhookAsync(ct);
-        await ConfigurerHmacAsync(ct);
+        await ConfigurerWebhookAsync(commerce, ct);
+        await ConfigurerHmacAsync(commerce, ct);
 
-        var rep = await EnvoyerAsync(HttpMethod.Post, "/session/connect",
+        var rep = await EnvoyerAsync(commerce, HttpMethod.Post, "/session/connect",
             new { subscribe = new[] { "Message" }, immediate = true }, ct);
         if (!rep.IsSuccessStatusCode)
-            _log.LogWarning("wuzapi /session/connect a répondu {Code}", (int)rep.StatusCode);
+            _log.LogWarning("wuzapi /session/connect a répondu {Code} (commerce {CommerceId})", (int)rep.StatusCode, commerce.Id);
     }
 
-    public async Task ConfigurerWebhookAsync(CancellationToken ct = default)
+    public async Task ConfigurerWebhookAsync(Commerce commerce, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(_opt.WebhookUrl))
         {
@@ -48,15 +49,15 @@ public class WuzapiMessagerie : IMessagerie
         }
 
         // POST /webhook règle l'URL ET les événements : sans "events", wuzapi vide les abonnements.
-        var rep = await EnvoyerAsync(HttpMethod.Post, "/webhook",
+        var rep = await EnvoyerAsync(commerce, HttpMethod.Post, "/webhook",
             new { webhookURL = _opt.WebhookUrl, events = new[] { "Message" } }, ct);
         if (rep.IsSuccessStatusCode)
-            _log.LogInformation("Webhook wuzapi défini sur {Url}", _opt.WebhookUrl);
+            _log.LogInformation("Webhook wuzapi défini sur {Url} (commerce {CommerceId})", _opt.WebhookUrl, commerce.Id);
         else
-            _log.LogWarning("wuzapi /webhook a répondu {Code}", (int)rep.StatusCode);
+            _log.LogWarning("wuzapi /webhook a répondu {Code} (commerce {CommerceId})", (int)rep.StatusCode, commerce.Id);
     }
 
-    public async Task ConfigurerHmacAsync(CancellationToken ct = default)
+    public async Task ConfigurerHmacAsync(Commerce commerce, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(_opt.HmacKey))
         {
@@ -65,71 +66,83 @@ public class WuzapiMessagerie : IMessagerie
         }
 
         // Sans clé HMAC propre à l'utilisateur, wuzapi n'envoie pas l'en-tête x-hmac-signature.
-        var rep = await EnvoyerAsync(HttpMethod.Post, "/session/hmac/config", new { hmac_key = _opt.HmacKey }, ct);
+        var rep = await EnvoyerAsync(commerce, HttpMethod.Post, "/session/hmac/config", new { hmac_key = _opt.HmacKey }, ct);
         if (rep.IsSuccessStatusCode)
-            _log.LogInformation("Clé HMAC configurée pour l'utilisateur wuzapi");
+            _log.LogInformation("Clé HMAC configurée pour l'utilisateur wuzapi (commerce {CommerceId})", commerce.Id);
         else
-            _log.LogWarning("wuzapi /session/hmac/config a répondu {Code} : {Extrait}",
-                (int)rep.StatusCode, await ExtraitReponseAsync(rep, ct));
+            _log.LogWarning("wuzapi /session/hmac/config a répondu {Code} (commerce {CommerceId}) : {Extrait}",
+                (int)rep.StatusCode, commerce.Id, await ExtraitReponseAsync(rep, ct));
     }
 
-    public async Task<string?> ObtenirQrAsync(CancellationToken ct = default)
+    public async Task<string?> ObtenirQrAsync(Commerce commerce, CancellationToken ct = default)
     {
-        var rep = await EnvoyerAsync(HttpMethod.Get, "/session/qr", null, ct);
+        var rep = await EnvoyerAsync(commerce, HttpMethod.Get, "/session/qr", null, ct);
         if (!rep.IsSuccessStatusCode) return null;
         var donnees = await LireAsync<DonneesQr>(rep, ct);
         return string.IsNullOrEmpty(donnees?.QRCode) ? null : donnees.QRCode;
     }
 
-    public async Task<string?> EnvoyerTexteAsync(string numero, string texte, CancellationToken ct = default)
+    public async Task<string?> EnvoyerTexteAsync(Commerce commerce, string numero, string texte, CancellationToken ct = default)
     {
         // Phone : identifiant complet du chat (@lid ou @s.whatsapp.net) ou chiffres du numéro international.
-        var rep = await EnvoyerAsync(HttpMethod.Post, "/chat/send/text", new { phone = numero, body = texte }, ct);
+        var rep = await EnvoyerAsync(commerce, HttpMethod.Post, "/chat/send/text", new { phone = numero, body = texte }, ct);
         rep.EnsureSuccessStatusCode();
 
         var donnees = await LireAsync<DonneesEnvoi>(rep, ct);
         return string.IsNullOrEmpty(donnees?.Id) ? null : donnees.Id;
     }
 
-    public async Task DeconnecterAsync(CancellationToken ct = default)
+    public async Task DeconnecterAsync(Commerce commerce, CancellationToken ct = default)
     {
-        var rep = await EnvoyerAsync(HttpMethod.Post, "/session/logout", null, ct);
+        var rep = await EnvoyerAsync(commerce, HttpMethod.Post, "/session/logout", null, ct);
         if (!rep.IsSuccessStatusCode)
-            _log.LogWarning("wuzapi /session/logout a répondu {Code}", (int)rep.StatusCode);
+            _log.LogWarning("wuzapi /session/logout a répondu {Code} (commerce {CommerceId})", (int)rep.StatusCode, commerce.Id);
     }
 
-    // Envoie avec le jeton de l'utilisateur. Si wuzapi ne le connaît pas (401),
+    // Envoie avec le jeton de l'utilisateur wuzapi du commerce. Si wuzapi ne le connaît pas (401),
     // on crée l'utilisateur via l'API admin puis on réessaie une fois.
-    private async Task<HttpResponseMessage> EnvoyerAsync(HttpMethod methode, string chemin, object? corps, CancellationToken ct)
+    private async Task<HttpResponseMessage> EnvoyerAsync(Commerce commerce, HttpMethod methode, string chemin, object? corps, CancellationToken ct)
     {
-        var rep = await EnvoyerUneFoisAsync(methode, chemin, corps, ct);
+        var rep = await EnvoyerUneFoisAsync(commerce, methode, chemin, corps, ct);
         if (rep.StatusCode != HttpStatusCode.Unauthorized) return rep;
 
-        await CreerUtilisateurAsync(ct);
-        return await EnvoyerUneFoisAsync(methode, chemin, corps, ct);
+        await CreerUtilisateurAsync(commerce, ct);
+        return await EnvoyerUneFoisAsync(commerce, methode, chemin, corps, ct);
     }
 
-    private Task<HttpResponseMessage> EnvoyerUneFoisAsync(HttpMethod methode, string chemin, object? corps, CancellationToken ct)
+    private Task<HttpResponseMessage> EnvoyerUneFoisAsync(Commerce commerce, HttpMethod methode, string chemin, object? corps, CancellationToken ct)
     {
         var req = new HttpRequestMessage(methode, chemin);
-        req.Headers.Add("token", _opt.UserToken);
+        req.Headers.Add("token", ObtenirJeton(commerce));
         if (corps is not null) req.Content = JsonContent.Create(corps, options: Json);
         return _http.SendAsync(req, ct);
     }
 
-    private async Task CreerUtilisateurAsync(CancellationToken ct)
+    private async Task CreerUtilisateurAsync(Commerce commerce, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(_opt.AdminToken))
             throw new InvalidOperationException("La variable WUZAPI_ADMIN_TOKEN est absente.");
 
+        var jeton = ObtenirJeton(commerce);
+        if (string.IsNullOrWhiteSpace(commerce.NomSessionWuzapi))
+            throw new InvalidOperationException($"Le commerce {commerce.Id} n'a pas de nom de session wuzapi.");
+
         var req = new HttpRequestMessage(HttpMethod.Post, "/admin/users");
         req.Headers.TryAddWithoutValidation("Authorization", _opt.AdminToken);
         req.Content = JsonContent.Create(
-            new { name = _opt.UserName, token = _opt.UserToken, webhook = _opt.WebhookUrl, events = "Message" }, options: Json);
+            new { name = commerce.NomSessionWuzapi, token = jeton, webhook = _opt.WebhookUrl, events = "Message" }, options: Json);
 
         var rep = await _http.SendAsync(req, ct);
         rep.EnsureSuccessStatusCode();
-        _log.LogInformation("Utilisateur wuzapi {Nom} créé", _opt.UserName);
+        _log.LogInformation("Utilisateur wuzapi {Nom} créé", commerce.NomSessionWuzapi);
+    }
+
+    // Le jeton wuzapi du commerce. Un commerce sans session wuzapi ne peut pas appeler wuzapi.
+    private static string ObtenirJeton(Commerce commerce)
+    {
+        if (string.IsNullOrWhiteSpace(commerce.TokenWuzapi))
+            throw new InvalidOperationException($"Le commerce {commerce.Id} n'a pas de session wuzapi (TokenWuzapi vide).");
+        return commerce.TokenWuzapi;
     }
 
     // Début du corps d'une réponse d'erreur, pour le journal. La clé HMAC en est retirée au cas où wuzapi la répéterait.

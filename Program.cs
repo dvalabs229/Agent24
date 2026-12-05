@@ -116,7 +116,7 @@ using (var scope = app.Services.CreateScope())
 
     if (!db.Commerces.Any())
     {
-        db.Commerces.Add(new Commerce
+        var commerceExemple = new Commerce
         {
             Nom = "Ma boutique",
             FicheCommerce = """
@@ -129,23 +129,75 @@ using (var scope = app.Services.CreateScope())
                 Ton : chaleureux, souriant, tutoiement poli, réponses courtes.
                 Consignes : si tu ne connais pas la réponse, propose de transmettre la question au commerçant.
                 """
-        });
+        };
+        db.Commerces.Add(commerceExemple);
+        db.SaveChanges(); // pour obtenir l'Id du commerce
+
+        commerceExemple.GenererSessionWuzapi();
         db.SaveChanges();
+    }
+
+    // Reprise de la v1 (une seule fois) : le premier commerce sans session wuzapi reprend l'utilisateur wuzapi
+    // unique de la v1 (Wuzapi:UserName et Wuzapi:UserToken), pour que le numéro WhatsApp déjà lié continue de
+    // fonctionner. C'est le seul endroit qui lit ces deux valeurs.
+    var wuzapi = scope.ServiceProvider.GetRequiredService<IOptions<WuzapiOptions>>().Value;
+    var commerceAReprendre = db.Commerces
+        .Where(c => string.IsNullOrEmpty(c.NomSessionWuzapi) || string.IsNullOrEmpty(c.TokenWuzapi))
+        .OrderBy(c => c.Id)
+        .FirstOrDefault();
+
+    if (commerceAReprendre is not null)
+    {
+        if (string.IsNullOrWhiteSpace(wuzapi.UserName) || string.IsNullOrWhiteSpace(wuzapi.UserToken))
+        {
+            app.Logger.LogWarning(
+                "Le commerce {CommerceId} n'a pas de session wuzapi et Wuzapi:UserName / Wuzapi:UserToken sont vides : reprise impossible.",
+                commerceAReprendre.Id);
+        }
+        else if (db.Commerces.Any(c => c.NomSessionWuzapi == wuzapi.UserName || c.TokenWuzapi == wuzapi.UserToken))
+        {
+            // Un autre commerce porte déjà ce nom ou ce jeton : l'index unique refuserait la reprise.
+            app.Logger.LogWarning(
+                "Le commerce {CommerceId} n'a pas de session wuzapi, mais le nom ou le jeton de la v1 appartient déjà à un autre commerce : reprise ignorée.",
+                commerceAReprendre.Id);
+        }
+        else
+        {
+            commerceAReprendre.NomSessionWuzapi = wuzapi.UserName;
+            commerceAReprendre.TokenWuzapi = wuzapi.UserToken;
+            db.SaveChanges();
+            app.Logger.LogInformation(
+                "Commerce {CommerceId} : session wuzapi {Nom} reprise de la v1", commerceAReprendre.Id, commerceAReprendre.NomSessionWuzapi);
+        }
     }
 }
 
-// Au démarrage, on dit à wuzapi où envoyer les événements (webhook).
-// Si wuzapi n'est pas joignable, on journalise l'erreur sans arrêter l'application.
-try
+// Au démarrage, on dit à wuzapi où envoyer les événements (webhook), pour chaque commerce qui a une session wuzapi.
+// Si wuzapi n'est pas joignable, on journalise l'erreur sans arrêter l'application
+// (un échec sur un commerce n'empêche pas de configurer les suivants).
+using (var scope = app.Services.CreateScope())
 {
-    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     var messagerie = scope.ServiceProvider.GetRequiredService<IMessagerie>();
-    await messagerie.ConfigurerWebhookAsync();
-    await messagerie.ConfigurerHmacAsync();
-}
-catch (Exception ex)
-{
-    app.Logger.LogError(ex, "Impossible de configurer le webhook wuzapi au démarrage");
+
+    var commerces = db.Commerces
+        .AsNoTracking()
+        .Where(c => c.TokenWuzapi != null && c.TokenWuzapi != "")
+        .OrderBy(c => c.Id)
+        .ToList();
+
+    foreach (var commerce in commerces)
+    {
+        try
+        {
+            await messagerie.ConfigurerWebhookAsync(commerce);
+            await messagerie.ConfigurerHmacAsync(commerce);
+        }
+        catch (Exception ex)
+        {
+            app.Logger.LogError(ex, "Impossible de configurer le webhook wuzapi au démarrage pour le commerce {CommerceId}", commerce.Id);
+        }
+    }
 }
 
 if (!app.Environment.IsDevelopment())

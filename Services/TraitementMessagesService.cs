@@ -119,7 +119,7 @@ public class TraitementMessagesService : BackgroundService
             message.Id, prompt.Length, historique.Count, historique.Sum(m => m.Texte.Length));
 
         var texteReponse = await llm.RepondreAsync(prompt, historique, ct);
-        var idEnvoi = await messagerie.EnvoyerTexteAsync(conversation.NumeroClient, texteReponse, ct);
+        var idEnvoi = await messagerie.EnvoyerTexteAsync(conversation.Commerce, conversation.NumeroClient, texteReponse, ct);
 
         // Le message sortant, la conversation et le message entrant sont enregistrés ensemble.
         var maintenant = DateTime.UtcNow;

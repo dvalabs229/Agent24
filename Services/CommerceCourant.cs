@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Agent24.Data;
+using Agent24.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace Agent24.Services;
@@ -39,5 +40,11 @@ public class CommerceCourant : ICommerceCourant
 
         _commerceId = commerceId;
         return commerceId.Value;
+    }
+
+    public async Task<Commerce> ObtenirCommerceAsync(CancellationToken ct = default)
+    {
+        var commerceId = await ObtenirCommerceIdAsync(ct);
+        return await _db.Commerces.FirstAsync(c => c.Id == commerceId, ct);
     }
 }

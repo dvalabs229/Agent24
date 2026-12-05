@@ -42,6 +42,16 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(u => u.CommerceId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // Un utilisateur wuzapi (nom et jeton) n'appartient qu'à un seul commerce.
+        // SQLite accepte plusieurs valeurs NULL dans un index unique.
+        modelBuilder.Entity<Commerce>()
+            .HasIndex(c => c.NomSessionWuzapi)
+            .IsUnique();
+
+        modelBuilder.Entity<Commerce>()
+            .HasIndex(c => c.TokenWuzapi)
+            .IsUnique();
+
         // Retrouver vite la conversation d'un client chez un commerçant.
         modelBuilder.Entity<Conversation>()
             .HasIndex(c => new { c.CommerceId, c.NumeroClient });

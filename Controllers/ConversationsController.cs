@@ -91,10 +91,14 @@ public class ConversationsController : Controller
         if (ModelState.IsValid)
         {
             var texte = envoi.Texte.Trim();
+
+            // La conversation a été filtrée sur le commerce courant : c'est donc le commerce de la conversation,
+            // et c'est sa session wuzapi qui envoie le message.
+            var commerce = await _commerceCourant.ObtenirCommerceAsync(ct);
             try
             {
                 // On enregistre seulement si wuzapi a accepté le message.
-                var idEnvoi = await _messagerie.EnvoyerTexteAsync(conversation.NumeroClient, texte, ct);
+                var idEnvoi = await _messagerie.EnvoyerTexteAsync(commerce, conversation.NumeroClient, texte, ct);
 
                 var maintenant = DateTime.UtcNow;
                 _db.Messages.Add(new Message

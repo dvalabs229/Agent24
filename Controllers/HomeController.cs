@@ -68,7 +68,8 @@ public class HomeController : Controller
 
         try
         {
-            var statut = await _messagerie.ObtenirStatutAsync(delai.Token);
+            var commerce = await _commerceCourant.ObtenirCommerceAsync(delai.Token);
+            var statut = await _messagerie.ObtenirStatutAsync(commerce, delai.Token);
             return statut.Lie ? EtatWhatsApp.Connecte : EtatWhatsApp.NonConnecte;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)

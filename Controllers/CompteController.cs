@@ -59,6 +59,10 @@ public class CompteController : Controller
             commerce = new Commerce { Nom = vm.NomCommerce.Trim(), FicheCommerce = FicheModele };
             _db.Commerces.Add(commerce);
             await _db.SaveChangesAsync(); // pour obtenir l'Id du commerce
+
+            // Son utilisateur wuzapi (nom "commerce-<Id>" et jeton aléatoire), dans la même transaction.
+            commerce.GenererSessionWuzapi();
+            await _db.SaveChangesAsync();
         }
 
         var utilisateur = new ApplicationUser { UserName = email, Email = email, CommerceId = commerce.Id };

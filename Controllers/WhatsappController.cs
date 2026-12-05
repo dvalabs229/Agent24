@@ -7,24 +7,29 @@ namespace Agent24.Controllers;
 public class WhatsappController : Controller
 {
     private readonly IMessagerie _messagerie;
+    private readonly ICommerceCourant _commerceCourant;
 
-    public WhatsappController(IMessagerie messagerie)
+    public WhatsappController(IMessagerie messagerie, ICommerceCourant commerceCourant)
     {
         _messagerie = messagerie;
+        _commerceCourant = commerceCourant;
     }
 
     public async Task<IActionResult> Index(CancellationToken ct)
     {
+        // Le commerce de l'utilisateur connecté : c'est sa session wuzapi (son numéro WhatsApp) qui est utilisée.
+        var commerce = await _commerceCourant.ObtenirCommerceAsync(ct);
+
         var vm = new ConnexionWhatsAppViewModel();
         try
         {
-            var statut = await _messagerie.ObtenirStatutAsync(ct);
+            var statut = await _messagerie.ObtenirStatutAsync(commerce, ct);
             vm.Lie = statut.Lie;
 
             if (!statut.Lie)
             {
-                if (!statut.Connecte) await _messagerie.ConnecterAsync(ct);
-                vm.Qr = await _messagerie.ObtenirQrAsync(ct);
+                if (!statut.Connecte) await _messagerie.ConnecterAsync(commerce, ct);
+                vm.Qr = await _messagerie.ObtenirQrAsync(commerce, ct);
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
@@ -43,9 +48,10 @@ public class WhatsappController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Deconnecter(CancellationToken ct)
     {
+        var commerce = await _commerceCourant.ObtenirCommerceAsync(ct);
         try
         {
-            await _messagerie.DeconnecterAsync(ct);
+            await _messagerie.DeconnecterAsync(commerce, ct);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
