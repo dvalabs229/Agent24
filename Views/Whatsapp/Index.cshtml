@@ -3,32 +3,55 @@
     ViewData["Title"] = "Connexion WhatsApp";
 }
 
-<h1 class="h3 mb-3">Connexion WhatsApp</h1>
+<div class="mb-4">
+    <h1 class="h3 mb-1">Connexion WhatsApp</h1>
+    <p class="text-muted mb-0">Liez le numéro sur lequel vos clients vous écrivent.</p>
+</div>
 
 @if (Model.Erreur is not null)
 {
-    <div class="alert alert-danger">@Model.Erreur</div>
+    <div class="alert alert-danger alert-dismissible fade show carte-etroite" role="alert">
+        @Model.Erreur
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+    </div>
 }
-else if (Model.Lie)
-{
-    <div class="alert alert-success">WhatsApp est connecté. L'agent peut répondre à vos clients.</div>
-    <form asp-action="Deconnecter" method="post">
-        <button type="submit" class="btn btn-outline-danger">Déconnecter le numéro</button>
-    </form>
-}
-else
-{
-    <p>Sur votre téléphone : WhatsApp &gt; Appareils connectés &gt; Connecter un appareil, puis scannez ce code.</p>
-    if (Model.Qr is not null)
-    {
-        <img src="@Model.Qr" alt="QR code WhatsApp" width="280" height="280" />
-    }
-    else
-    {
-        <p class="text-muted">Préparation du QR code…</p>
-    }
-    <p class="text-muted small mt-2">La page se rafraîchit automatiquement.</p>
-}
+
+<div class="card carte-etroite">
+    <div class="card-body p-3 p-md-4">
+        @if (Model.Erreur is not null)
+        {
+            <p class="mb-3"><span class="badge bg-secondary fs-6">Indisponible</span></p>
+            <p class="text-muted">L'état de la connexion ne peut pas être vérifié pour le moment.</p>
+            <a asp-action="Index" class="btn btn-outline-success">Réessayer</a>
+        }
+        else if (Model.Lie)
+        {
+            <p class="mb-3"><span class="badge bg-success fs-6">Connecté</span></p>
+            <p>WhatsApp est connecté. L'agent peut répondre à vos clients.</p>
+            <form asp-action="Deconnecter" method="post">
+                <button type="submit" class="btn btn-outline-danger">Déconnecter le numéro</button>
+            </form>
+        }
+        else
+        {
+            <p class="mb-3"><span class="badge bg-warning text-dark fs-6">Non connecté</span></p>
+            <p>Sur votre téléphone : WhatsApp &gt; Appareils connectés &gt; Connecter un appareil, puis scannez ce code.</p>
+            if (Model.Qr is not null)
+            {
+                <div class="text-center">
+                    <img src="@Model.Qr" alt="QR code WhatsApp" width="280" height="280" class="img-fluid border rounded p-2 bg-white" />
+                </div>
+            }
+            else
+            {
+                <p class="text-muted text-center my-4">
+                    <span class="spinner-border spinner-border-sm text-success me-2" aria-hidden="true"></span>Préparation du QR code…
+                </p>
+            }
+            <p class="text-muted small text-center mt-3 mb-0">La page se rafraîchit automatiquement.</p>
+        }
+    </div>
+</div>
 
 @section Scripts {
     @if (!Model.Lie)

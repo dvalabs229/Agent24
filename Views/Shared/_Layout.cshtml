@@ -1,3 +1,10 @@
+@{
+    // Page active : on compare le contrôleur de la requête à celui de chaque lien du menu.
+    var controleur = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var actifWhatsapp = string.Equals(controleur, "Whatsapp", StringComparison.OrdinalIgnoreCase);
+    var actifConversations = string.Equals(controleur, "Conversations", StringComparison.OrdinalIgnoreCase);
+    var actifConfiguration = string.Equals(controleur, "Commerce", StringComparison.OrdinalIgnoreCase);
+}
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -9,32 +16,40 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/Agent24.styles.css" asp-append-version="true" />
 </head>
-<body>
+<body class="d-flex flex-column min-vh-100">
     <header>
-        <nav class="navbar navbar-expand-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
+        <nav class="navbar navbar-expand-md navbar-dark barre-navigation">
+            <div class="container">
                 <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">@Configuration["AppName"]</a>
-                <ul class="navbar-nav flex-row me-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" asp-area="" asp-controller="Whatsapp" asp-action="Index">WhatsApp</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" asp-area="" asp-controller="Conversations" asp-action="Index">Conversations</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" asp-area="" asp-controller="Commerce" asp-action="Index">Configuration</a>
-                    </li>
-                </ul>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menuPrincipal"
+                        aria-controls="menuPrincipal" aria-expanded="false" aria-label="Afficher ou masquer le menu">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="menuPrincipal">
+                    <ul class="navbar-nav me-auto mb-2 mb-md-0">
+                        <li class="nav-item">
+                            <a class="nav-link @(actifWhatsapp ? "active" : "")" aria-current="@(actifWhatsapp ? "page" : null)"
+                               asp-area="" asp-controller="Whatsapp" asp-action="Index">WhatsApp</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(actifConversations ? "active" : "")" aria-current="@(actifConversations ? "page" : null)"
+                               asp-area="" asp-controller="Conversations" asp-action="Index">Conversations</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(actifConfiguration ? "active" : "")" aria-current="@(actifConfiguration ? "page" : null)"
+                               asp-area="" asp-controller="Commerce" asp-action="Index">Configuration</a>
+                        </li>
+                    </ul>
+                </div>
             </div>
         </nav>
     </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
 
-    <footer class="border-top footer text-muted">
+    <main role="main" class="container flex-grow-1 py-4">
+        @RenderBody()
+    </main>
+
+    <footer class="pied-page">
         <div class="container">
             &copy; 2026 - @Configuration["AppName"]
         </div>

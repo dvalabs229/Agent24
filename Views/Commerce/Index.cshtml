@@ -3,41 +3,61 @@
     ViewData["Title"] = "Configuration";
 }
 
-<h1 class="h3 mb-3">Configuration de l'agent</h1>
+<div class="mb-4">
+    <h1 class="h3 mb-1">Configuration de l'agent</h1>
+    <p class="text-muted mb-0">Tout ce que l'agent sait de votre commerce.</p>
+</div>
 
 @if (TempData["Confirmation"] is string confirmation)
 {
-    <div class="alert alert-success">@confirmation</div>
+    <div class="alert alert-success alert-dismissible fade show carte-etroite" role="alert">
+        @confirmation
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+    </div>
 }
 
-<form asp-action="Index" method="post">
-    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-
-    <div class="mb-3">
-        <label asp-for="Nom" class="form-label"></label>
-        <input asp-for="Nom" class="form-control" />
-        <span asp-validation-for="Nom" class="text-danger"></span>
+@if (!ViewData.ModelState.IsValid)
+{
+    <div class="alert alert-danger alert-dismissible fade show carte-etroite" role="alert">
+        Le formulaire contient des erreurs : corrigez les champs indiqués puis enregistrez à nouveau.
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
     </div>
+}
 
-    <div class="mb-3">
-        <label asp-for="FicheCommerce" class="form-label"></label>
-        <textarea asp-for="FicheCommerce" class="form-control" rows="15"></textarea>
-        <div class="form-text">
-            La fiche est tout ce que l'agent sait de votre commerce. Indiquez-y :
-            <ul class="mb-1">
-                <li>vos produits et leurs tarifs ;</li>
-                <li>vos horaires d'ouverture ;</li>
-                <li>le ton souhaité (chaleureux, formel, tutoiement ou vouvoiement…) ;</li>
-                <li>vos consignes : ce que l'agent doit faire ou éviter.</li>
-            </ul>
-            Ce qui n'est pas écrit ici, l'agent ne l'inventera pas : il dira que vous reviendrez vers le client.
-            Maximum 6 000 caractères.
-        </div>
-        <span asp-validation-for="FicheCommerce" class="text-danger"></span>
+<div class="card carte-etroite">
+    <div class="card-body p-3 p-md-4">
+        <form asp-action="Index" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+            <div class="mb-3">
+                <label asp-for="Nom" class="form-label fw-semibold"></label>
+                <input asp-for="Nom" class="form-control" />
+                <span asp-validation-for="Nom" class="text-danger"></span>
+            </div>
+
+            <div class="mb-4">
+                <label asp-for="FicheCommerce" class="form-label fw-semibold"></label>
+                <textarea asp-for="FicheCommerce" class="form-control" rows="15"></textarea>
+                <div class="form-text">
+                    La fiche est tout ce que l'agent sait de votre commerce. Indiquez-y :
+                    <ul class="mb-1">
+                        <li>vos produits et leurs tarifs ;</li>
+                        <li>vos horaires d'ouverture ;</li>
+                        <li>le ton souhaité (chaleureux, formel, tutoiement ou vouvoiement…) ;</li>
+                        <li>vos consignes : ce que l'agent doit faire ou éviter.</li>
+                    </ul>
+                    Ce qui n'est pas écrit ici, l'agent ne l'inventera pas : il dira que vous reviendrez vers le client.
+                    Maximum 6 000 caractères.
+                </div>
+                <span asp-validation-for="FicheCommerce" class="text-danger"></span>
+            </div>
+
+            <div class="d-grid d-sm-block">
+                <button type="submit" class="btn btn-success px-4">Enregistrer</button>
+            </div>
+        </form>
     </div>
-
-    <button type="submit" class="btn btn-success">Enregistrer</button>
-</form>
+</div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

@@ -3,48 +3,61 @@
     ViewData["Title"] = "Conversations";
 }
 
-<h1 class="h3 mb-3">Conversations</h1>
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Conversations</h1>
+        <p class="text-muted mb-0">Les échanges de vos clients avec l'agent.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-sm btn-outline-success">Actualiser</a>
+</div>
 
 @if (Model.Count == 0)
 {
-    <div class="alert alert-info">
-        Aucune conversation pour le moment. Dès qu'un client écrit à votre numéro WhatsApp, sa conversation apparaît ici.
+    <div class="card">
+        <div class="card-body etat-vide">
+            <svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12c0 4-4 7.5-9 7.5-1 0-2-.15-2.9-.4L4 21l1.5-4C4 15.7 3 13.9 3 12c0-4 4-7.5 9-7.5s9 3.5 9 7.5Z" />
+            </svg>
+            <h2 class="h5 mt-3">Aucune conversation pour le moment</h2>
+            <p class="text-muted mb-4">Dès qu'un client écrit à votre numéro WhatsApp, sa conversation apparaît ici.</p>
+            <a asp-controller="Whatsapp" asp-action="Index" class="btn btn-success">Vérifier la connexion WhatsApp</a>
+        </div>
     </div>
 }
 else
 {
-    <p class="text-muted small">Rechargez la page pour voir les nouveaux messages.</p>
-
-    <div class="table-responsive">
-        <table class="table table-hover align-middle">
-            <thead>
-                <tr>
-                    <th>Client</th>
-                    <th>Dernier message</th>
-                    <th>Date</th>
-                    <th>Mode</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var c in Model)
-                {
+    <div class="card carte-tableau">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
                     <tr>
-                        <td><a asp-action="Detail" asp-route-id="@c.Id">@c.NomAffichage</a></td>
-                        <td>@c.ApercuDernierMessage</td>
-                        <td class="text-nowrap">@Heure.Locale(c.DateDernierMessage).ToString("dd/MM/yyyy HH:mm")</td>
-                        <td>
-                            @if (c.Mode == ModeConversation.Humain)
-                            {
-                                <span class="badge bg-warning text-dark">Humain</span>
-                            }
-                            else
-                            {
-                                <span class="badge bg-success">Auto</span>
-                            }
-                        </td>
+                        <th>Client</th>
+                        <th class="d-none d-md-table-cell">Dernier message</th>
+                        <th>Date</th>
+                        <th class="d-none d-md-table-cell">Mode</th>
                     </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model)
+                    {
+                        var humain = c.Mode == ModeConversation.Humain;
+                        <tr>
+                            <td>
+                                <a asp-action="Detail" asp-route-id="@c.Id" class="fw-semibold text-break d-inline-block py-1">@c.NomAffichage</a>
+                                @* Sur téléphone, le mode et l'aperçu passent sous le nom (colonnes masquées). *@
+                                <span class="badge d-md-none ms-1 @(humain ? "bg-warning text-dark" : "bg-success")">@(humain ? "Humain" : "Auto")</span>
+                                <div class="small text-muted text-break d-md-none">@c.ApercuDernierMessage</div>
+                            </td>
+                            <td class="d-none d-md-table-cell text-break">@c.ApercuDernierMessage</td>
+                            <td class="text-nowrap small">@Heure.Locale(c.DateDernierMessage).ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="d-none d-md-table-cell">
+                                <span class="badge @(humain ? "bg-warning text-dark" : "bg-success")">@(humain ? "Humain" : "Auto")</span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 }
