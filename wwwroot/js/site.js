@@ -13,3 +13,24 @@ document.addEventListener("click", function (e) {
   champ.type = masque ? "text" : "password";
   bouton.textContent = masque ? "Masquer" : "Afficher";
 });
+
+// Apparition douce au défilement : les éléments marqués data-reveler s'affichent quand ils entrent à l'écran.
+(function () {
+  var elements = document.querySelectorAll("[data-reveler]");
+  if (!elements.length || !("IntersectionObserver" in window)) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  var observateur = new IntersectionObserver(function (entrees) {
+    entrees.forEach(function (entree) {
+      if (entree.isIntersecting) {
+        entree.target.classList.add("visible");
+        observateur.unobserve(entree.target);
+      }
+    });
+  }, { threshold: 0.15 });
+
+  elements.forEach(function (element) {
+    element.classList.add("reveler");
+    observateur.observe(element);
+  });
+})();

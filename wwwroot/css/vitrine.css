@@ -166,34 +166,26 @@
 .vitrine .etape h3 { font-size: 1.75rem; margin-bottom: 1rem; }
 .vitrine .etape p { line-height: 1.7; margin: 0; }
 
-/* ----- FAQ : details/summary, chevron en CSS ----- */
-.vitrine .faq { max-width: 680px; margin: 0 auto; border-bottom: 1px solid #DCE3DF; }
-.vitrine .faq details { border-top: 1px solid #DCE3DF; }
-.vitrine .faq summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  padding: 1rem 0.25rem;
-  font-size: 0.95rem;
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
+/* ----- FAQ : accordéon Bootstrap (ouverture animée), habillé aux couleurs de la vitrine ----- */
+.vitrine .faq {
+  max-width: 680px;
+  margin: 0 auto;
+  --bs-accordion-bg: transparent;
+  --bs-accordion-border-color: #DCE3DF;
+  --bs-accordion-btn-padding-x: 0.25rem;
+  --bs-accordion-btn-padding-y: 1rem;
+  --bs-accordion-btn-color: var(--texte);
+  --bs-accordion-active-color: var(--vert);
+  --bs-accordion-active-bg: transparent;
+  --bs-accordion-btn-focus-box-shadow: none;
+  --bs-accordion-btn-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%231B2420'><path fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/></svg>");
+  --bs-accordion-btn-active-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%231F7A50'><path fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/></svg>");
 }
-.vitrine .faq summary::-webkit-details-marker { display: none; }
-.vitrine .faq summary::after {
-  content: "";
-  flex-shrink: 0;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-right: 2px solid var(--texte);
-  border-bottom: 2px solid var(--texte);
-  transform: rotate(45deg);
-  transition: transform 0.2s;
-}
-.vitrine .faq details[open] summary { color: var(--vert); }
-.vitrine .faq details[open] summary::after { transform: rotate(-135deg); border-color: var(--vert); }
-.vitrine .faq details p { color: var(--texte-doux); font-size: 0.9rem; line-height: 1.7; padding: 0 0.25rem 1.25rem; margin: 0; }
+.vitrine .faq .accordion-item { background: transparent; border-width: 1px 0 0; border-radius: 0; }
+.vitrine .faq .accordion-item:last-child { border-bottom-width: 1px; }
+.vitrine .faq .accordion-header { margin: 0; font-size: inherit; letter-spacing: 0; }
+.vitrine .faq .accordion-button { font-size: 0.95rem; font-weight: 600; border-radius: 0; box-shadow: none; }
+.vitrine .faq .accordion-body { color: var(--texte-doux); font-size: 0.9rem; line-height: 1.7; padding: 0 0.25rem 1.25rem; }
 
 .vitrine .faq-final { text-align: center; margin-top: 3rem; }
 .vitrine .faq-final p { font-weight: 600; margin-bottom: 1rem; }
@@ -269,7 +261,7 @@
 /* Focus clavier bien visible sur les liens, boutons et questions de la FAQ */
 .vitrine a:focus-visible,
 .vitrine button:focus-visible,
-.vitrine summary:focus-visible {
+.vitrine .accordion-button:focus-visible {
   outline: 3px solid rgba(31, 122, 80, 0.55);
   outline-offset: 2px;
 }
@@ -284,5 +276,39 @@
   .vitrine .btn-petit { min-height: 44px; display: inline-flex; align-items: center; }
   .vitrine .vitrine-entete .nav-link { padding: 0.65rem 0; }
   .vitrine .pied-liens a { display: inline-block; padding: 0.25rem 0; }
-  .vitrine .faq summary { min-height: 44px; }
+  .vitrine .faq .accordion-button { min-height: 44px; }
+}
+
+/* ==========================================================================
+   Animations (douces, désactivées si le visiteur préfère moins de mouvement)
+   ========================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  /* Défilement fluide vers les ancres (« Voir comment ça marche ») */
+  html:has(body.vitrine) { scroll-behavior: smooth; }
+  .vitrine #comment-ca-marche { scroll-margin-top: 1rem; }
+
+  @keyframes monter { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+  /* Entrée du hero, des pages de compte et des messages centrés */
+  .vitrine .hero-contenu > * { animation: monter 0.7s ease both; }
+  .vitrine .hero-contenu > :nth-child(2) { animation-delay: 0.1s; }
+  .vitrine .hero-contenu > :nth-child(3) { animation-delay: 0.2s; }
+  .vitrine .auth-colonne,
+  .vitrine .page-message .container { animation: monter 0.6s ease both; }
+
+  /* Apparition au défilement : site.js ajoute .reveler puis .visible */
+  .vitrine .reveler { opacity: 0; transform: translateY(20px); transition: opacity 0.6s ease, transform 0.6s ease; }
+  .vitrine .reveler.visible { opacity: 1; transform: none; }
+  .vitrine .row > .reveler:nth-child(2) { transition-delay: 0.12s; }
+  .vitrine .row > .reveler:nth-child(3) { transition-delay: 0.24s; }
+
+  /* Boutons et liens : transitions douces */
+  .vitrine .btn-vert, .vitrine .btn-contour, .vitrine .btn-blanc, .vitrine .btn-auth {
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s, transform 0.2s, box-shadow 0.2s;
+  }
+  .vitrine .btn-vert:hover, .vitrine .btn-contour:hover, .vitrine .btn-blanc:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(15, 20, 25, 0.12);
+  }
+  .vitrine .vitrine-entete .nav-link, .vitrine .pied-liens a, .vitrine .btn-afficher { transition: color 0.2s, border-color 0.2s; }
 }

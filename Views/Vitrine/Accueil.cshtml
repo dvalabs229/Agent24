@@ -33,9 +33,9 @@
 
 <section class="section" id="comment-ca-marche">
     <div class="container">
-        <h2 class="section-titre">Comment ça marche</h2>
+        <h2 class="section-titre" data-reveler>Comment ça marche</h2>
         <p class="section-sous-titre">Trois étapes suffisent. Vous pouvez tout faire depuis votre téléphone.</p>
-        <div class="row align-items-center g-4 g-lg-5 etape">
+        <div class="row align-items-center g-4 g-lg-5 etape" data-reveler>
             <div class="col-md-6">
                 <div class="photo-cadre">
                     <span class="photo-legende">Photo : une commerçante crée son compte sur son téléphone</span>
@@ -48,7 +48,7 @@
                 <p>Indiquez le nom de votre commerce, votre adresse e-mail et choisissez un mot de passe. L’inscription prend moins d’une minute et vous pouvez commencer gratuitement.</p>
             </div>
         </div>
-        <div class="row align-items-center g-4 g-lg-5 etape">
+        <div class="row align-items-center g-4 g-lg-5 etape" data-reveler>
             <div class="col-md-6 order-md-2">
                 <div class="photo-cadre">
                     <span class="photo-legende">Photo : un commerçant scanne le QR code avec WhatsApp</span>
@@ -61,7 +61,7 @@
                 <p>Sur votre téléphone, ouvrez WhatsApp, allez dans « Appareils connectés » et scannez le QR code affiché. C’est la même manipulation que pour WhatsApp Web. Vous gardez votre numéro actuel, celui que vos clients connaissent déjà.</p>
             </div>
         </div>
-        <div class="row align-items-center g-4 g-lg-5 etape">
+        <div class="row align-items-center g-4 g-lg-5 etape" data-reveler>
             <div class="col-md-6">
                 <div class="photo-cadre">
                     <span class="photo-legende">Photo : un client reçoit une réponse rapide sur WhatsApp</span>
@@ -79,35 +79,65 @@
 
 <section class="section section-grise">
     <div class="container">
-        <h2 class="section-titre">Questions fréquentes</h2>
+        <h2 class="section-titre" data-reveler>Questions fréquentes</h2>
         <p class="section-sous-titre">Vous hésitez encore ? Voici les réponses aux questions les plus posées.</p>
-        <div class="faq">
-            <details open>
-                <summary>Qu’est-ce que 24Agent ?</summary>
-                <p>24Agent est un agent commercial qui répond à vos clients sur WhatsApp à votre place, à toute heure. Il s’appuie uniquement sur les informations que vous lui donnez : produits, tarifs, horaires et consignes.</p>
-            </details>
-            <details>
-                <summary>Dois-je changer de numéro WhatsApp ?</summary>
-                <p>Non. Vous gardez votre numéro actuel, celui que vos clients connaissent déjà. Vous le reliez en scannant un QR code, comme pour WhatsApp Web.</p>
-            </details>
-            <details>
-                <summary>Que répond l’agent quand il ne connaît pas la réponse ?</summary>
-                <p>Il n’invente rien. Si l’information ne figure pas dans la fiche de votre commerce, il prévient le client que vous reviendrez vers lui.</p>
-            </details>
-            <details>
-                <summary>Puis-je voir ce que l’agent dit à mes clients ?</summary>
-                <p>Oui. Vous consultez chaque conversation dans votre espace, et vous pouvez reprendre la main à tout moment.</p>
-            </details>
-            <details>
-                <summary>Faut-il des compétences techniques ?</summary>
-                <p>Non. Il suffit de créer un compte, de scanner un QR code et de remplir une fiche avec vos produits, vos tarifs et vos horaires. Si vous savez utiliser WhatsApp, vous savez utiliser 24Agent.</p>
-            </details>
-            <details>
-                <summary>Est-ce vraiment gratuit ?</summary>
-                <p>Vous démarrez gratuitement, avec un quota de messages offerts pour essayer l’agent. Les offres payantes seront annoncées prochainement.</p>
-            </details>
+        <div class="accordion faq" id="faq" data-reveler>
+            <div class="accordion-item">
+                <h3 class="accordion-header">
+                    <button class="accordion-button" type="button" data-bs-toggle="collapse"
+                            data-bs-target="#faq-1" aria-expanded="true" aria-controls="faq-1">Qu’est-ce que 24Agent ?</button>
+                </h3>
+                <div id="faq-1" class="accordion-collapse collapse show" data-bs-parent="#faq">
+                    <div class="accordion-body">24Agent est un agent commercial qui répond à vos clients sur WhatsApp à votre place, à toute heure. Il s’appuie uniquement sur les informations que vous lui donnez : produits, tarifs, horaires et consignes.</div>
+                </div>
+            </div>
+            <div class="accordion-item">
+                <h3 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                            data-bs-target="#faq-2" aria-expanded="false" aria-controls="faq-2">Dois-je changer de numéro WhatsApp ?</button>
+                </h3>
+                <div id="faq-2" class="accordion-collapse collapse" data-bs-parent="#faq">
+                    <div class="accordion-body">Non. Vous gardez votre numéro actuel, celui que vos clients connaissent déjà. Vous le reliez en scannant un QR code, comme pour WhatsApp Web.</div>
+                </div>
+            </div>
+            <div class="accordion-item">
+                <h3 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                            data-bs-target="#faq-3" aria-expanded="false" aria-controls="faq-3">Que répond l’agent quand il ne connaît pas la réponse ?</button>
+                </h3>
+                <div id="faq-3" class="accordion-collapse collapse" data-bs-parent="#faq">
+                    <div class="accordion-body">Il n’invente rien. Si l’information ne figure pas dans la fiche de votre commerce, il prévient le client que vous reviendrez vers lui.</div>
+                </div>
+            </div>
+            <div class="accordion-item">
+                <h3 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                            data-bs-target="#faq-4" aria-expanded="false" aria-controls="faq-4">Puis-je voir ce que l’agent dit à mes clients ?</button>
+                </h3>
+                <div id="faq-4" class="accordion-collapse collapse" data-bs-parent="#faq">
+                    <div class="accordion-body">Oui. Vous consultez chaque conversation dans votre espace, et vous pouvez reprendre la main à tout moment.</div>
+                </div>
+            </div>
+            <div class="accordion-item">
+                <h3 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                            data-bs-target="#faq-5" aria-expanded="false" aria-controls="faq-5">Faut-il des compétences techniques ?</button>
+                </h3>
+                <div id="faq-5" class="accordion-collapse collapse" data-bs-parent="#faq">
+                    <div class="accordion-body">Non. Il suffit de créer un compte, de scanner un QR code et de remplir une fiche avec vos produits, vos tarifs et vos horaires. Si vous savez utiliser WhatsApp, vous savez utiliser 24Agent.</div>
+                </div>
+            </div>
+            <div class="accordion-item">
+                <h3 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                            data-bs-target="#faq-6" aria-expanded="false" aria-controls="faq-6">Est-ce vraiment gratuit ?</button>
+                </h3>
+                <div id="faq-6" class="accordion-collapse collapse" data-bs-parent="#faq">
+                    <div class="accordion-body">Vous démarrez gratuitement, avec un quota de messages offerts pour essayer l’agent. Les offres payantes seront annoncées prochainement.</div>
+                </div>
+            </div>
         </div>
-        <div class="faq-final">
+        <div class="faq-final" data-reveler>
             <p>Prêt à ne plus laisser un client sans réponse&nbsp;?</p>
             <a class="btn-vert btn-grand" asp-controller="Compte" asp-action="Inscription">Démarrer gratuitement</a>
         </div>
