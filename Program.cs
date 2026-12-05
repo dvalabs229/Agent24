@@ -34,10 +34,11 @@ builder.Services.AddDbContext<AppDbContext>(o =>
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(o =>
     {
         o.Password.RequiredLength = 8;
-        o.Password.RequireNonAlphanumeric = false; // pas de caractère spécial obligatoire
-        o.Password.RequireDigit = true;            // valeurs par défaut d'Identity, écrites ici pour être visibles
-        o.Password.RequireLowercase = true;
-        o.Password.RequireUppercase = true;
+        // Seule règle : 8 caractères minimum (annoncée sur la page d'inscription).
+        o.Password.RequireNonAlphanumeric = false;
+        o.Password.RequireDigit = false;
+        o.Password.RequireLowercase = false;
+        o.Password.RequireUppercase = false;
 
         o.User.RequireUniqueEmail = true;
         o.SignIn.RequireConfirmedEmail = false;    // pas de confirmation d'e-mail
@@ -225,6 +226,9 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+// Pages d'erreur propres (404, etc.) : la page est rendue par /Vitrine/Erreur, le code HTTP reste le vrai.
+app.UseStatusCodePagesWithReExecute("/Vitrine/Erreur", "?code={0}");
+
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -233,6 +237,14 @@ app.MapStaticAssets();
 
 // Vérification rapide que l'application tourne.
 app.MapGet("/health", () => Results.Ok(new { statut = "ok" }));
+
+// La racine du site (/) affiche la vitrine. Les autres adresses gardent la route par défaut :
+// /Home reste le tableau de bord, /Conversations, /Commerce, etc. ne changent pas.
+app.MapControllerRoute(
+    name: "racine",
+    pattern: "",
+    defaults: new { controller = "Vitrine", action = "Accueil" })
+    .WithStaticAssets();
 
 app.MapControllerRoute(
     name: "default",

@@ -124,6 +124,6 @@ public class CompteController : Controller
     public async Task<IActionResult> Deconnexion()
     {
         await _connexion.SignOutAsync();
-        return RedirectToAction(nameof(Connexion));
+        return RedirectToAction("Accueil", "Vitrine");
     }
 }

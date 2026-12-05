@@ -15,7 +15,7 @@ public class InscriptionViewModel
     [Display(Name = "Adresse e-mail")]
     public string Email { get; set; } = "";
 
-    // Les règles de composition (majuscule, minuscule, chiffre) sont vérifiées par Identity (voir Program.cs).
+    // Seule règle : 8 caractères minimum (voir aussi Program.cs, RequiredLength).
     [Required(ErrorMessage = "Le mot de passe est obligatoire.")]
     [StringLength(100, MinimumLength = 8, ErrorMessage = "Le mot de passe doit contenir entre {2} et {1} caractères.")]
     [DataType(DataType.Password)]
