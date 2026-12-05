@@ -1,6 +1,7 @@
 @model ConnexionViewModel
 @{
     ViewData["Title"] = "Connexion";
+    ViewData["Description"] = "Connectez-vous à votre espace 24Agent.";
     Layout = "_LayoutAuth";
 }
 
@@ -8,7 +9,7 @@
     <div class="col-md-6 d-none d-md-block">
         <div class="photo-cadre sans-coins">
             <span class="photo-legende">Photo : une commerçante répond à ses clients depuis son téléphone</span>
-            <img src="~/img/vitrine/connexion.jpg" alt="" onerror="this.style.display='none'" />
+            <img loading="lazy" src="~/img/vitrine/connexion.jpg" alt="Une commerçante répond à ses clients depuis son téléphone" onerror="this.style.display='none'" />
         </div>
     </div>
     <div class="col-md-6 d-flex flex-column px-3 py-4">

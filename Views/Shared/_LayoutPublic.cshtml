@@ -18,13 +18,13 @@
                 <div class="collapse navbar-collapse" id="menuPublic">
                     <ul class="navbar-nav mx-md-auto gap-md-3">
                         <li class="nav-item">
-                            <a class="nav-link @(page == "accueil" ? "actif" : "")" asp-controller="Vitrine" asp-action="Accueil">Accueil</a>
+                            <a class="nav-link @(page == "accueil" ? "actif" : "")" aria-current="@(page == "accueil" ? "page" : null)" asp-controller="Vitrine" asp-action="Accueil">Accueil</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link @(page == "apropos" ? "actif" : "")" asp-controller="Vitrine" asp-action="APropos">À propos</a>
+                            <a class="nav-link @(page == "apropos" ? "actif" : "")" aria-current="@(page == "apropos" ? "page" : null)" asp-controller="Vitrine" asp-action="APropos">À propos</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link @(page == "tarifs" ? "actif" : "")" asp-controller="Vitrine" asp-action="EnConstruction">Tarifs</a>
+                            <a class="nav-link @(page == "tarifs" ? "actif" : "")" aria-current="@(page == "tarifs" ? "page" : null)" asp-controller="Vitrine" asp-action="EnConstruction">Tarifs</a>
                         </li>
                     </ul>
                     <div class="d-flex gap-2 mt-3 mt-md-0">

@@ -262,3 +262,27 @@
 .vitrine .texte-legal ul { padding-left: 1.25rem; }
 .vitrine .texte-legal .maj { margin-top: 2.5rem; color: var(--texte-doux); font-size: 0.9rem; }
 .vitrine .a-completer { background: #FFE98A; color: var(--texte); font-weight: 600; padding: 0 0.3rem; border-radius: 4px; }
+
+/* ==========================================================================
+   Finition (étape 7) : focus clavier, mobile
+   ========================================================================== */
+/* Focus clavier bien visible sur les liens, boutons et questions de la FAQ */
+.vitrine a:focus-visible,
+.vitrine button:focus-visible,
+.vitrine summary:focus-visible {
+  outline: 3px solid rgba(31, 122, 80, 0.55);
+  outline-offset: 2px;
+}
+.vitrine .hero a:focus-visible,
+.vitrine .vitrine-pied a:focus-visible,
+.vitrine .bande-verte a:focus-visible { outline-color: #fff; }
+
+.vitrine .pied-contact { overflow-wrap: anywhere; }
+
+/* Mobile : zones tactiles d'au moins 44px */
+@media (max-width: 767.98px) {
+  .vitrine .btn-petit { min-height: 44px; display: inline-flex; align-items: center; }
+  .vitrine .vitrine-entete .nav-link { padding: 0.65rem 0; }
+  .vitrine .pied-liens a { display: inline-block; padding: 0.25rem 0; }
+  .vitrine .faq summary { min-height: 44px; }
+}
