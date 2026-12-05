@@ -16,13 +16,16 @@ public class HomeController : Controller
 
     private readonly AppDbContext _db;
     private readonly IMessagerie _messagerie;
+    private readonly ICommerceCourant _commerceCourant;
     private readonly ConvertisseurHeure _heure;
     private readonly ILogger<HomeController> _log;
 
-    public HomeController(AppDbContext db, IMessagerie messagerie, ConvertisseurHeure heure, ILogger<HomeController> log)
+    public HomeController(
+        AppDbContext db, IMessagerie messagerie, ICommerceCourant commerceCourant, ConvertisseurHeure heure, ILogger<HomeController> log)
     {
         _db = db;
         _messagerie = messagerie;
+        _commerceCourant = commerceCourant;
         _heure = heure;
         _log = log;
     }
@@ -34,24 +37,17 @@ public class HomeController : Controller
             Whatsapp = await ObtenirEtatWhatsAppAsync(ct)
         };
 
-        // Version 1 : un seul commerce, le premier de la base (comme dans les autres contrôleurs).
-        var commerceId = await _db.Commerces
-            .OrderBy(c => c.Id)
-            .Select(c => (int?)c.Id)
-            .FirstOrDefaultAsync(ct);
+        var commerceId = await _commerceCourant.ObtenirCommerceIdAsync(ct);
 
-        if (commerceId is not null)
-        {
-            vm.NombreConversations = await _db.Conversations
-                .CountAsync(c => c.CommerceId == commerceId, ct);
+        vm.NombreConversations = await _db.Conversations
+            .CountAsync(c => c.CommerceId == commerceId, ct);
 
-            // « Aujourd'hui » = depuis minuit dans le fuseau du commerçant (les dates de la base sont en UTC).
-            var debutJourUtc = _heure.DebutJourUtc();
-            vm.MessagesRecusAujourdhui = await _db.Messages
-                .CountAsync(m => m.Conversation.CommerceId == commerceId
-                    && m.Sens == SensMessage.Entrant
-                    && m.DateMessage >= debutJourUtc, ct);
-        }
+        // « Aujourd'hui » = depuis minuit dans le fuseau du commerçant (les dates de la base sont en UTC).
+        var debutJourUtc = _heure.DebutJourUtc();
+        vm.MessagesRecusAujourdhui = await _db.Messages
+            .CountAsync(m => m.Conversation.CommerceId == commerceId
+                && m.Sens == SensMessage.Entrant
+                && m.DateMessage >= debutJourUtc, ct);
 
         return View(vm);
     }

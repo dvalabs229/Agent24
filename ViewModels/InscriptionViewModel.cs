@@ -4,6 +4,11 @@ namespace Agent24.ViewModels;
 
 public class InscriptionViewModel
 {
+    [Required(ErrorMessage = "Le nom du commerce est obligatoire.")]
+    [StringLength(100, ErrorMessage = "Le nom du commerce ne doit pas dépasser {1} caractères.")]
+    [Display(Name = "Nom du commerce")]
+    public string NomCommerce { get; set; } = "";
+
     [Required(ErrorMessage = "L'adresse e-mail est obligatoire.")]
     [EmailAddress(ErrorMessage = "L'adresse e-mail est invalide.")]
     [StringLength(256, ErrorMessage = "L'adresse e-mail ne doit pas dépasser {1} caractères.")]

@@ -1,5 +1,6 @@
 using Agent24.Data;
 using Agent24.Models;
+using Agent24.Services;
 using Agent24.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -9,10 +10,12 @@ namespace Agent24.Controllers;
 public class CommerceController : Controller
 {
     private readonly AppDbContext _db;
+    private readonly ICommerceCourant _commerceCourant;
 
-    public CommerceController(AppDbContext db)
+    public CommerceController(AppDbContext db, ICommerceCourant commerceCourant)
     {
         _db = db;
+        _commerceCourant = commerceCourant;
     }
 
     [HttpGet]
@@ -46,7 +49,10 @@ public class CommerceController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    // Version 1 : un seul commerce, le premier de la base (créé au démarrage de l'application).
-    private Task<Commerce?> ObtenirCommerceAsync(CancellationToken ct) =>
-        _db.Commerces.OrderBy(c => c.Id).FirstOrDefaultAsync(ct);
+    // Le commerce de l'utilisateur connecté (jamais un identifiant venu du formulaire).
+    private async Task<Commerce?> ObtenirCommerceAsync(CancellationToken ct)
+    {
+        var commerceId = await _commerceCourant.ObtenirCommerceIdAsync(ct);
+        return await _db.Commerces.FirstOrDefaultAsync(c => c.Id == commerceId, ct);
+    }
 }

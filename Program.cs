@@ -55,6 +55,10 @@ builder.Services.ConfigureApplicationCookie(o =>
 
 builder.Services.AddScoped<IServiceMessages, ServiceMessages>();
 
+// Commerce de l'utilisateur connecté : à utiliser dans les contrôleurs uniquement (jamais en arrière-plan).
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICommerceCourant, CommerceCourant>();
+
 // Conversion des heures (stockées en UTC) vers le fuseau FuseauHoraire de appsettings.json, pour l'affichage.
 builder.Services.AddSingleton<ConvertisseurHeure>();
 

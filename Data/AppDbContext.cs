@@ -34,6 +34,14 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .Property(c => c.Mode)
             .HasConversion<string>();
 
+        // Un compte appartient à un commerce. Restrict : supprimer un commerce ne supprime jamais de comptes
+        // en silence (la suppression est refusée tant qu'un compte y est rattaché).
+        modelBuilder.Entity<ApplicationUser>()
+            .HasOne(u => u.Commerce)
+            .WithMany()
+            .HasForeignKey(u => u.CommerceId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         // Retrouver vite la conversation d'un client chez un commerçant.
         modelBuilder.Entity<Conversation>()
             .HasIndex(c => new { c.CommerceId, c.NumeroClient });

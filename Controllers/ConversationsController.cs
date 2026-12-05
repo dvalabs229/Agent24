@@ -13,19 +13,21 @@ public class ConversationsController : Controller
 
     private readonly AppDbContext _db;
     private readonly IMessagerie _messagerie;
+    private readonly ICommerceCourant _commerceCourant;
     private readonly ILogger<ConversationsController> _log;
 
-    public ConversationsController(AppDbContext db, IMessagerie messagerie, ILogger<ConversationsController> log)
+    public ConversationsController(
+        AppDbContext db, IMessagerie messagerie, ICommerceCourant commerceCourant, ILogger<ConversationsController> log)
     {
         _db = db;
         _messagerie = messagerie;
+        _commerceCourant = commerceCourant;
         _log = log;
     }
 
     public async Task<IActionResult> Index(CancellationToken ct)
     {
-        var commerceId = await ObtenirCommerceIdAsync(ct);
-        if (commerceId is null) return NotFound();
+        var commerceId = await _commerceCourant.ObtenirCommerceIdAsync(ct);
 
         // Une seule requête : le dernier message de chaque conversation est lu par une sous-requête.
         var lignes = await _db.Conversations
@@ -137,8 +139,7 @@ public class ConversationsController : Controller
     // Messages triés par Id : c'est l'ordre d'enregistrement, le même que celui vu par le LLM.
     private async Task<DetailConversationViewModel?> ChargerDetailAsync(int id, CancellationToken ct)
     {
-        var commerceId = await ObtenirCommerceIdAsync(ct);
-        if (commerceId is null) return null;
+        var commerceId = await _commerceCourant.ObtenirCommerceIdAsync(ct);
 
         var conversation = await _db.Conversations
             .Where(c => c.Id == id && c.CommerceId == commerceId)
@@ -174,20 +175,10 @@ public class ConversationsController : Controller
     // L'entité (suivie par EF) d'une conversation du commerce courant, ou null.
     private async Task<Conversation?> ObtenirConversationAsync(int id, CancellationToken ct)
     {
-        var commerceId = await ObtenirCommerceIdAsync(ct);
-        if (commerceId is null) return null;
+        var commerceId = await _commerceCourant.ObtenirCommerceIdAsync(ct);
 
         return await _db.Conversations
             .FirstOrDefaultAsync(c => c.Id == id && c.CommerceId == commerceId, ct);
-    }
-
-    // Version 1 : un seul commerce, le premier de la base. Plus tard, ce sera le commerce de l'utilisateur connecté.
-    private async Task<int?> ObtenirCommerceIdAsync(CancellationToken ct)
-    {
-        return await _db.Commerces
-            .OrderBy(c => c.Id)
-            .Select(c => (int?)c.Id)
-            .FirstOrDefaultAsync(ct);
     }
 
     // Ce que le commerçant voit : le nom du client s'il est connu, sinon son identifiant WhatsApp

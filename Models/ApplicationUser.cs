@@ -2,8 +2,10 @@ using Microsoft.AspNetCore.Identity;
 
 namespace Agent24.Models;
 
-// Compte d'un commerçant. Pour l'instant, uniquement les champs d'Identity (e-mail, mot de passe...).
-// Le nom d'utilisateur est l'adresse e-mail.
+// Compte d'un commerçant. Le nom d'utilisateur est l'adresse e-mail.
+// Chaque compte est rattaché à un commerce (sa fiche, ses conversations).
 public class ApplicationUser : IdentityUser
 {
+    public int CommerceId { get; set; }
+    public Commerce Commerce { get; set; } = null!;
 }
