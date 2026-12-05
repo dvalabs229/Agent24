@@ -4,6 +4,11 @@
     var actifWhatsapp = string.Equals(controleur, "Whatsapp", StringComparison.OrdinalIgnoreCase);
     var actifConversations = string.Equals(controleur, "Conversations", StringComparison.OrdinalIgnoreCase);
     var actifConfiguration = string.Equals(controleur, "Commerce", StringComparison.OrdinalIgnoreCase);
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var actifConnexion = string.Equals(controleur, "Compte", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(action, "Connexion", StringComparison.OrdinalIgnoreCase);
+    var actifInscription = string.Equals(controleur, "Compte", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(action, "Inscription", StringComparison.OrdinalIgnoreCase);
 }
 <!DOCTYPE html>
 <html lang="fr">
@@ -39,6 +44,30 @@
                             <a class="nav-link @(actifConfiguration ? "active" : "")" aria-current="@(actifConfiguration ? "page" : null)"
                                asp-area="" asp-controller="Commerce" asp-action="Index">Configuration</a>
                         </li>
+                    </ul>
+                    <ul class="navbar-nav ms-md-auto align-items-md-center mb-2 mb-md-0">
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <li class="nav-item">
+                                <span class="navbar-text small text-break me-md-3">@User.Identity?.Name</span>
+                            </li>
+                            <li class="nav-item">
+                                <form asp-controller="Compte" asp-action="Deconnexion" method="post">
+                                    <button type="submit" class="btn btn-sm btn-outline-light">Déconnexion</button>
+                                </form>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link @(actifConnexion ? "active" : "")" aria-current="@(actifConnexion ? "page" : null)"
+                                   asp-area="" asp-controller="Compte" asp-action="Connexion">Connexion</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(actifInscription ? "active" : "")" aria-current="@(actifInscription ? "page" : null)"
+                                   asp-area="" asp-controller="Compte" asp-action="Inscription">Inscription</a>
+                            </li>
+                        }
                     </ul>
                 </div>
             </div>

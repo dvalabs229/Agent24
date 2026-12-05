@@ -1,0 +1,42 @@
+@model ConnexionViewModel
+@{
+    ViewData["Title"] = "Connexion";
+}
+
+<div class="carte-compte">
+    <div class="mb-4 text-center">
+        <h1 class="h3 mb-1">Connexion</h1>
+        <p class="text-muted mb-0">Accédez à votre espace @Configuration["AppName"].</p>
+    </div>
+
+    <div class="card">
+        <div class="card-body p-3 p-md-4">
+            <form asp-action="Connexion" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+                <input type="hidden" asp-for="ReturnUrl" />
+
+                <div class="mb-3">
+                    <label asp-for="Email" class="form-label fw-semibold"></label>
+                    <input asp-for="Email" class="form-control" autocomplete="username" />
+                    <span asp-validation-for="Email" class="text-danger"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="MotDePasse" class="form-label fw-semibold"></label>
+                    <input asp-for="MotDePasse" class="form-control" autocomplete="current-password" />
+                    <span asp-validation-for="MotDePasse" class="text-danger"></span>
+                </div>
+
+                <div class="d-grid">
+                    <button type="submit" class="btn btn-success">Se connecter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <p class="text-center mt-3">Pas encore de compte ? <a asp-action="Inscription">Créer un compte</a></p>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

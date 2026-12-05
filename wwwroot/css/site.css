@@ -127,6 +127,13 @@ body {
   max-width: 44rem;
 }
 
+/* Pages de compte (connexion, inscription) : carte étroite et centrée. */
+.carte-compte {
+  max-width: 28rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+
 /* Tableau placé dans une carte : cellules d'extrémité alignées sur le contenu de la carte. */
 .carte-tableau {
   overflow: hidden;

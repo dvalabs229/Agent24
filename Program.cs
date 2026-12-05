@@ -1,16 +1,58 @@
 using Agent24.Data;
 using Agent24.Models;
 using Agent24.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(o =>
+{
+    // Toute action de contrôleur exige un utilisateur connecté, sauf celles marquées [AllowAnonymous]
+    // (comptes, page d'erreur, webhook). Ce filtre ne touche ni aux fichiers statiques ni à /health.
+    var politiqueConnecte = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+    o.Filters.Add(new AuthorizeFilter(politiqueConnecte));
+
+    // Chaque POST doit porter un jeton anti-falsification (les formulaires Razor l'ajoutent tout seuls),
+    // sauf les actions marquées [IgnoreAntiforgeryToken] (le webhook wuzapi).
+    o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+});
 
 // Base de données SQLite (chaîne de connexion "Defaut" dans appsettings.json).
 builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("Defaut")));
+
+// Comptes (ASP.NET Core Identity, sans l'interface Razor Pages fournie : nos propres pages /Compte/...).
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>(o =>
+    {
+        o.Password.RequiredLength = 8;
+        o.Password.RequireNonAlphanumeric = false; // pas de caractère spécial obligatoire
+        o.Password.RequireDigit = true;            // valeurs par défaut d'Identity, écrites ici pour être visibles
+        o.Password.RequireLowercase = true;
+        o.Password.RequireUppercase = true;
+
+        o.User.RequireUniqueEmail = true;
+        o.SignIn.RequireConfirmedEmail = false;    // pas de confirmation d'e-mail
+
+        // Verrouillage après plusieurs échecs (utilisé par PasswordSignInAsync avec lockoutOnFailure: true).
+        o.Lockout.MaxFailedAccessAttempts = 5;
+        o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    })
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddErrorDescriber<DescripteurErreursIdentity>(); // messages d'erreur Identity en français
+
+builder.Services.ConfigureApplicationCookie(o =>
+{
+    o.LoginPath = "/Compte/Connexion";
+    o.ExpireTimeSpan = TimeSpan.FromDays(14);
+    o.SlidingExpiration = true;
+    o.Cookie.HttpOnly = true;
+});
+
 builder.Services.AddScoped<IServiceMessages, ServiceMessages>();
 
 // Conversion des heures (stockées en UTC) vers le fuseau FuseauHoraire de appsettings.json, pour l'affichage.
@@ -95,6 +137,7 @@ try
     using var scope = app.Services.CreateScope();
     var messagerie = scope.ServiceProvider.GetRequiredService<IMessagerie>();
     await messagerie.ConfigurerWebhookAsync();
+    await messagerie.ConfigurerHmacAsync();
 }
 catch (Exception ex)
 {
@@ -109,6 +152,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseRouting();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();

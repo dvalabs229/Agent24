@@ -1,9 +1,10 @@
 using Agent24.Models;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Agent24.Data;
 
-public class AppDbContext : DbContext
+public class AppDbContext : IdentityDbContext<ApplicationUser>
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
     {
@@ -15,6 +16,9 @@ public class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // En premier : configure les tables Identity (AspNetUsers, AspNetRoles...).
+        base.OnModelCreating(modelBuilder);
+
         // Un identifiant WhatsApp ne peut être enregistré qu'une fois.
         // SQLite accepte plusieurs valeurs NULL dans un index unique.
         modelBuilder.Entity<Message>()

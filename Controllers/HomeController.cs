@@ -3,6 +3,7 @@ using Agent24.Data;
 using Agent24.Models;
 using Agent24.Services;
 using Agent24.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -55,6 +56,8 @@ public class HomeController : Controller
         return View(vm);
     }
 
+    // Page d'erreur : accessible sans connexion (une erreur peut survenir avant toute connexion).
+    [AllowAnonymous]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error()
     {

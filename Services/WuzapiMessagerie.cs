@@ -31,6 +31,7 @@ public class WuzapiMessagerie : IMessagerie
     public async Task ConnecterAsync(CancellationToken ct = default)
     {
         await ConfigurerWebhookAsync(ct);
+        await ConfigurerHmacAsync(ct);
 
         var rep = await EnvoyerAsync(HttpMethod.Post, "/session/connect",
             new { subscribe = new[] { "Message" }, immediate = true }, ct);
@@ -53,6 +54,23 @@ public class WuzapiMessagerie : IMessagerie
             _log.LogInformation("Webhook wuzapi défini sur {Url}", _opt.WebhookUrl);
         else
             _log.LogWarning("wuzapi /webhook a répondu {Code}", (int)rep.StatusCode);
+    }
+
+    public async Task ConfigurerHmacAsync(CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(_opt.HmacKey))
+        {
+            _log.LogWarning("La variable WUZAPI_HMAC_KEY est absente : la clé HMAC n'est pas configurée, wuzapi ne signera pas ses webhooks.");
+            return;
+        }
+
+        // Sans clé HMAC propre à l'utilisateur, wuzapi n'envoie pas l'en-tête x-hmac-signature.
+        var rep = await EnvoyerAsync(HttpMethod.Post, "/session/hmac/config", new { hmac_key = _opt.HmacKey }, ct);
+        if (rep.IsSuccessStatusCode)
+            _log.LogInformation("Clé HMAC configurée pour l'utilisateur wuzapi");
+        else
+            _log.LogWarning("wuzapi /session/hmac/config a répondu {Code} : {Extrait}",
+                (int)rep.StatusCode, await ExtraitReponseAsync(rep, ct));
     }
 
     public async Task<string?> ObtenirQrAsync(CancellationToken ct = default)
@@ -112,6 +130,15 @@ public class WuzapiMessagerie : IMessagerie
         var rep = await _http.SendAsync(req, ct);
         rep.EnsureSuccessStatusCode();
         _log.LogInformation("Utilisateur wuzapi {Nom} créé", _opt.UserName);
+    }
+
+    // Début du corps d'une réponse d'erreur, pour le journal. La clé HMAC en est retirée au cas où wuzapi la répéterait.
+    private async Task<string> ExtraitReponseAsync(HttpResponseMessage rep, CancellationToken ct)
+    {
+        var texte = await rep.Content.ReadAsStringAsync(ct);
+        if (!string.IsNullOrEmpty(_opt.HmacKey)) texte = texte.Replace(_opt.HmacKey, "***");
+        texte = texte.Replace("\r", " ").Replace("\n", " ").Trim();
+        return texte.Length <= 200 ? texte : texte[..200] + "…";
     }
 
     private static async Task<T?> LireAsync<T>(HttpResponseMessage rep, CancellationToken ct)

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Agent24.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
@@ -31,6 +32,11 @@ public class WebhookController : Controller
     // Étape 4a : après l'enregistrement, on enfile l'id du message pour le traitement en arrière-plan.
     // Étape 3b : on analyse le message, on ignore ce qui ne nous concerne pas, on l'enregistre une seule fois.
     // Dans tous les cas où la requête est authentique, on répond 200.
+    //
+    // Appelé par wuzapi, jamais par un navigateur : ni session (AllowAnonymous), ni jeton anti-falsification
+    // (IgnoreAntiforgeryToken : wuzapi envoie un formulaire sans jeton). La protection est la signature HMAC ci-dessous.
+    [AllowAnonymous]
+    [IgnoreAntiforgeryToken]
     [HttpPost("/webhook/wuzapi")]
     public async Task<IActionResult> Wuzapi()
     {

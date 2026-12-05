@@ -9,6 +9,12 @@ public interface IMessagerie
     Task ConnecterAsync(CancellationToken ct = default);
     /// <summary>Définit l'URL du webhook de l'utilisateur wuzapi (celle de Wuzapi:WebhookUrl).</summary>
     Task ConfigurerWebhookAsync(CancellationToken ct = default);
+    /// <summary>
+    /// Règle la clé HMAC (WUZAPI_HMAC_KEY) de l'utilisateur wuzapi : sans elle, wuzapi ne signe pas
+    /// ses webhooks. Ne fait rien (avertissement) si la clé est absente ; si wuzapi la refuse,
+    /// journalise le code de réponse sans lever d'exception.
+    /// </summary>
+    Task ConfigurerHmacAsync(CancellationToken ct = default);
     /// <summary>Retourne le QR code (data URI PNG) ou null s'il n'est pas encore prêt.</summary>
     Task<string?> ObtenirQrAsync(CancellationToken ct = default);
     /// <summary>
