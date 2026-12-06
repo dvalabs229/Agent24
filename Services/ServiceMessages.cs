@@ -19,8 +19,10 @@ public class ServiceMessages : IServiceMessages
 
     public async Task<Message?> EnregistrerEntrantAsync(
         int commerceId, string numeroClient, string? nomClient, string idExterne, string texte, DateTime dateMessage,
-        CancellationToken ct = default)
+        CancellationToken ct = default, string? numeroTelephone = null)
     {
+        numeroTelephone = string.IsNullOrWhiteSpace(numeroTelephone) ? null : numeroTelephone.Trim();
+
         // Un nom vide équivaut à "pas de nom" : il ne doit jamais effacer un nom déjà connu.
         nomClient = string.IsNullOrWhiteSpace(nomClient) ? null : nomClient.Trim();
 
@@ -43,6 +45,7 @@ public class ServiceMessages : IServiceMessages
                     CommerceId = commerceId,
                     NumeroClient = numeroClient,
                     NomClient = nomClient,
+                    NumeroTelephone = numeroTelephone,
                     DateDernierMessage = dateMessage
                 };
                 _db.Conversations.Add(conversation);
@@ -55,6 +58,9 @@ public class ServiceMessages : IServiceMessages
                 // Le client a pu changer son nom WhatsApp : on garde le plus récent.
                 if (nomClient is not null && conversation.NomClient != nomClient)
                     conversation.NomClient = nomClient;
+
+                if (numeroTelephone is not null && conversation.NumeroTelephone != numeroTelephone)
+                    conversation.NumeroTelephone = numeroTelephone;
             }
 
             // 3. Message : conversation et message sont enregistrés ensemble, ou pas du tout.

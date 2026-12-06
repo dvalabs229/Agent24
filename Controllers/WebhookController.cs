@@ -133,7 +133,8 @@ public class WebhookController : Controller
         // 5. Enregistrement unique. On ne passe pas RequestAborted : même si wuzapi raccroche,
         // on termine l'enregistrement plutôt que de perdre le message.
         var enregistre = await _messages.EnregistrerEntrantAsync(
-            commerceId.Value, msg.Chat!, msg.NomClient, msg.IdMessage, msg.Texte, msg.DateMessage ?? DateTime.UtcNow);
+            commerceId.Value, msg.Chat!, msg.NomClient, msg.IdMessage, msg.Texte, msg.DateMessage ?? DateTime.UtcNow,
+            numeroTelephone: msg.NumeroTelephone);
 
         if (enregistre is null)
             _log.LogInformation("Message {Id} déjà enregistré : doublon ignoré", msg.IdMessage);
@@ -157,6 +158,7 @@ public class WebhookController : Controller
         string? NomClient = null,
         string? Texte = null,
         DateTime? DateMessage = null,
+        string? NumeroTelephone = null,
         bool DeMoi = false,
         bool Groupe = false);
 
@@ -187,6 +189,7 @@ public class WebhookController : Controller
                 NomClient: Chaine(Prop(info, "PushName")), // nom d'affichage WhatsApp de l'expéditeur
                 Texte: texte,
                 DateMessage: date,
+                NumeroTelephone: NumeroDepuisJid(Chaine(Prop(info, "SenderAlt"))), // vrai numéro quand Chat est un @lid
                 DeMoi: Booleen(Prop(info, "IsFromMe")),
                 Groupe: Booleen(Prop(info, "IsGroup")));
         }
@@ -194,6 +197,19 @@ public class WebhookController : Controller
         {
             return new MessageWuzapi();
         }
+    }
+
+    // "22901020304:12@s.whatsapp.net" -> "22901020304". Tout autre identifiant (@lid, vide) -> null.
+    private static string? NumeroDepuisJid(string? jid)
+    {
+        const string suffixe = "@s.whatsapp.net";
+        if (jid is null || !jid.EndsWith(suffixe, StringComparison.Ordinal)) return null;
+
+        var utilisateur = jid[..^suffixe.Length];
+        var deuxPoints = utilisateur.IndexOf(':'); // suffixe d'appareil éventuel
+        if (deuxPoints >= 0) utilisateur = utilisateur[..deuxPoints];
+
+        return utilisateur.Length > 0 && utilisateur.All(char.IsAsciiDigit) ? utilisateur : null;
     }
 
     // La propriété demandée, ou un JsonElement vide (ValueKind = Undefined) si elle est absente.

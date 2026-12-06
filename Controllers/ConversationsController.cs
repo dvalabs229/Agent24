@@ -136,6 +136,7 @@ public class ConversationsController : Controller
                 c.Id,
                 c.NumeroClient,
                 c.NomClient,
+                c.NumeroTelephone,
                 c.Mode,
                 c.AttenteResponsable,
                 c.DateDernierMessage,
@@ -159,7 +160,7 @@ public class ConversationsController : Controller
             return new ConversationResumeViewModel
             {
                 Id = l.Id,
-                NomAffichage = NomAffichage(l.NomClient, l.NumeroClient),
+                NomAffichage = NomAffichage(l.NomClient, l.NumeroClient, l.NumeroTelephone),
                 Initiales = initiales == "" ? "#" : initiales,
                 ApercuDernierMessage = apercu,
                 ApercuAvecAuteur = prefixe + apercu,
@@ -199,6 +200,7 @@ public class ConversationsController : Controller
                 c.Id,
                 c.NumeroClient,
                 c.NomClient,
+                c.NumeroTelephone,
                 c.Mode,
                 c.AttenteResponsable,
                 Messages = c.Messages
@@ -216,8 +218,8 @@ public class ConversationsController : Controller
         return new DetailConversationViewModel
         {
             Id = conversation.Id,
-            NomAffichage = NomAffichage(conversation.NomClient, conversation.NumeroClient),
-            Numero = NumeroAffiche(conversation.NumeroClient),
+            NomAffichage = NomAffichage(conversation.NomClient, conversation.NumeroClient, conversation.NumeroTelephone),
+            Numero = NumeroAffiche(conversation.NumeroClient, conversation.NumeroTelephone),
             Initiales = initiales == "" ? "#" : initiales,
             Mode = conversation.Mode,
             AttenteResponsable = conversation.AttenteResponsable,
@@ -264,11 +266,13 @@ public class ConversationsController : Controller
             .FirstOrDefaultAsync(c => c.Id == id && c.CommerceId == commerceId, ct);
     }
 
-    // Numéro formaté d'un identifiant @s.whatsapp.net ; vide pour tout autre identifiant (@lid : ce n'est pas un numéro).
-    private static string NumeroAffiche(string numeroClient)
+    // Numéro formaté : celui de l'identifiant @s.whatsapp.net ou, pour un identifiant @lid (qui n'est pas
+    // un numéro), le vrai numéro fourni par wuzapi s'il est connu. Vide sinon.
+    private static string NumeroAffiche(string numeroClient, string? numeroTelephone)
     {
         const string suffixeNumero = "@s.whatsapp.net";
-        if (!numeroClient.EndsWith(suffixeNumero, StringComparison.OrdinalIgnoreCase)) return "";
+        if (!numeroClient.EndsWith(suffixeNumero, StringComparison.OrdinalIgnoreCase))
+            return Texte.FormaterNumero(numeroTelephone);
 
         var brut = numeroClient[..^suffixeNumero.Length];
         var deuxPoints = brut.IndexOf(':'); // suffixe d'appareil éventuel (22901020304:12)
@@ -276,14 +280,14 @@ public class ConversationsController : Controller
         return Texte.FormaterNumero(brut);
     }
 
-    // Ce que le commerçant voit : le nom du client s'il est connu ; sinon son numéro formaté
-    // (identifiant @s.whatsapp.net) ou « Client sans nom » (identifiant @lid, qui n'est pas un numéro).
+    // Ce que le commerçant voit : le nom du client s'il est connu ; sinon son numéro formaté, ou
+    // « Client sans nom » (identifiant @lid dont le vrai numéro est inconnu).
     // Affichage seulement : NumeroClient reste intact en base.
-    private static string NomAffichage(string? nomClient, string numeroClient)
+    private static string NomAffichage(string? nomClient, string numeroClient, string? numeroTelephone)
     {
         if (!string.IsNullOrWhiteSpace(nomClient)) return nomClient.Trim();
 
-        var numero = NumeroAffiche(numeroClient);
+        var numero = NumeroAffiche(numeroClient, numeroTelephone);
         if (numero != "") return numero;
 
         var arobase = numeroClient.IndexOf('@');

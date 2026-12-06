@@ -53,6 +53,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasIndex(c => c.TokenWuzapi)
             .IsUnique();
 
+        modelBuilder.Entity<Conversation>()
+            .Property(c => c.NumeroTelephone)
+            .HasMaxLength(20);
+
         // Retrouver vite la conversation d'un client chez un commerçant.
         modelBuilder.Entity<Conversation>()
             .HasIndex(c => new { c.CommerceId, c.NumeroClient });
