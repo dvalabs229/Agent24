@@ -11,20 +11,35 @@ public class WhatsappController : Controller
     private readonly IMessagerie _messagerie;
     private readonly ICommerceCourant _commerceCourant;
     private readonly ServiceQuota _quota;
+    private readonly NotificateurConversations _notificateur;
     private readonly ILogger<WhatsappController> _log;
 
     public WhatsappController(
-        AppDbContext db, IMessagerie messagerie, ICommerceCourant commerceCourant, ServiceQuota quota, ILogger<WhatsappController> log)
+        AppDbContext db, IMessagerie messagerie, ICommerceCourant commerceCourant, ServiceQuota quota,
+        NotificateurConversations notificateur, ILogger<WhatsappController> log)
     {
         _db = db;
         _messagerie = messagerie;
         _commerceCourant = commerceCourant;
         _quota = quota;
+        _notificateur = notificateur;
         _log = log;
     }
 
     // qr = 1 : le commerçant a cliqué sur « Connecter mon WhatsApp ». Sans lui, aucune connexion n'est lancée.
     public async Task<IActionResult> Index(int qr = 0, CancellationToken ct = default)
+    {
+        return View(await ChargerAsync(qr, ct));
+    }
+
+    // Le contenu de la page seul (HTML rendu par Razor) : le navigateur le recharge sans recharger la page.
+    [HttpGet]
+    public async Task<IActionResult> Contenu(int qr = 0, CancellationToken ct = default)
+    {
+        return PartialView("_ContenuWhatsapp", await ChargerAsync(qr, ct));
+    }
+
+    private async Task<ConnexionWhatsAppViewModel> ChargerAsync(int qr, CancellationToken ct)
     {
         // Le commerce de l'utilisateur connecté : c'est sa session wuzapi (son numéro WhatsApp) qui est utilisée.
         var commerce = await _commerceCourant.ObtenirCommerceAsync(ct);
@@ -60,7 +75,7 @@ public class WhatsappController : Controller
             vm.Erreur = "La connexion WhatsApp est momentanément indisponible. Réessayez dans quelques instants.";
         }
 
-        return View(vm);
+        return vm;
     }
 
     [HttpPost]
@@ -76,6 +91,7 @@ public class WhatsappController : Controller
         {
             // La page Index affichera l'erreur si wuzapi est injoignable.
         }
+        await _notificateur.WhatsappMisAJourAsync(commerce.Id); // autres onglets ouverts
         return RedirectToAction(nameof(Index));
     }
 
@@ -93,6 +109,7 @@ public class WhatsappController : Controller
         var commerce = await _commerceCourant.ObtenirCommerceAsync(ct);
         commerce.AgentEnPause = enPause;
         await _db.SaveChangesAsync(ct);
+        await _notificateur.WhatsappMisAJourAsync(commerce.Id); // autres onglets ouverts
         return RedirectToAction(nameof(Index));
     }
 }

@@ -15,11 +15,14 @@ public class ConversationsController : Controller
     private readonly IMessagerie _messagerie;
     private readonly ICommerceCourant _commerceCourant;
     private readonly ConvertisseurHeure _heure;
+    private readonly NotificateurConversations _notificateur;
     private readonly ILogger<ConversationsController> _log;
 
     public ConversationsController(
-        AppDbContext db, IMessagerie messagerie, ICommerceCourant commerceCourant, ConvertisseurHeure heure, ILogger<ConversationsController> log)
+        AppDbContext db, IMessagerie messagerie, ICommerceCourant commerceCourant, ConvertisseurHeure heure,
+        NotificateurConversations notificateur, ILogger<ConversationsController> log)
     {
+        _notificateur = notificateur;
         _db = db;
         _messagerie = messagerie;
         _commerceCourant = commerceCourant;
@@ -39,6 +42,22 @@ public class ConversationsController : Controller
         return View(vm);
     }
 
+    // Morceaux de page rechargés par le navigateur à chaque mise à jour en temps réel (HTML rendu par Razor).
+    // Les deux sont filtrés sur le commerce courant.
+    [HttpGet]
+    public async Task<IActionResult> Liste(int? active, CancellationToken ct)
+    {
+        return PartialView("_ListeConversations", await ChargerListeAsync(active, ct));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Fil(int id, CancellationToken ct)
+    {
+        var vm = await ChargerDetailAsync(id, ct, avecListe: false);
+        if (vm is null) return NotFound();
+        return PartialView("_FilMessages", vm.Messages);
+    }
+
     // Le mode voulu vient du formulaire (et non une simple bascule) : un double clic ou une page
     // devenue périmée ne peuvent pas inverser ce que le commerçant a demandé.
     [HttpPost]
@@ -53,6 +72,7 @@ public class ConversationsController : Controller
         conversation.Mode = mode;
         conversation.AttenteResponsable = false; // le commerçant a pris la conversation en charge
         await _db.SaveChangesAsync(ct);
+        await _notificateur.ConversationMiseAJourAsync(conversation.CommerceId, conversation.Id); // autres onglets ouverts
 
         return RedirectToAction(nameof(Detail), new { id });
     }
@@ -92,6 +112,7 @@ public class ConversationsController : Controller
                 conversation.Mode = ModeConversation.Humain; // le commerçant prend la main
                 conversation.AttenteResponsable = false;
                 await _db.SaveChangesAsync(ct);
+                await _notificateur.ConversationMiseAJourAsync(conversation.CommerceId, conversation.Id);
 
                 TempData["Confirmation"] = "Message envoyé. Vous avez la main : l’agent ne répond plus à ce client.";
                 return RedirectToAction(nameof(Detail), new { id });
@@ -189,7 +210,7 @@ public class ConversationsController : Controller
 
     // Le filtre sur CommerceId empêche d'ouvrir la conversation d'un autre commerce.
     // Messages triés par Id : c'est l'ordre d'enregistrement, le même que celui vu par le LLM.
-    private async Task<DetailConversationViewModel?> ChargerDetailAsync(int id, CancellationToken ct)
+    private async Task<DetailConversationViewModel?> ChargerDetailAsync(int id, CancellationToken ct, bool avecListe = true)
     {
         var commerceId = await _commerceCourant.ObtenirCommerceIdAsync(ct);
 
@@ -233,7 +254,7 @@ public class ConversationsController : Controller
                     : AuteurMessage.Agent,
                 Jour = JourAffiche(m.DateMessage, aujourdhui)
             }).ToList(),
-            Liste = await ChargerListeAsync(conversation.Id, ct)
+            Liste = avecListe ? await ChargerListeAsync(conversation.Id, ct) : new()
         };
     }
 

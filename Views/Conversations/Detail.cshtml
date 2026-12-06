@@ -5,7 +5,7 @@
     var humain = Model.Mode == ModeConversation.Humain;
 }
 
-<div class="conv-page">
+<div class="conv-page" data-conversation-ouverte="@Model.Id">
     @* Sur mobile, seul le fil est affiché. *@
     <aside class="conv-liste d-none d-md-flex">
         <partial name="_ListeConversations" model="Model.Liste" />
@@ -65,15 +65,7 @@
         </header>
 
         <div class="conv-messages" data-fil-messages>
-            <div class="conv-outils"><a asp-action="Detail" asp-route-id="@Model.Id">Actualiser</a></div>
-            @if (Model.Messages.Count == 0)
-            {
-                <p class="conv-vide">Aucun message dans cette conversation.</p>
-            }
-            else
-            {
-                <partial name="_FilMessages" model="Model.Messages" />
-            }
+            <partial name="_FilMessages" model="Model.Messages" />
         </div>
 
         @if (TempData["Confirmation"] is string confirmation)
@@ -103,4 +95,7 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    <script src="~/js/temps-reel.js" asp-append-version="true"></script>
+    <script src="~/js/conversations-live.js" asp-append-version="true"></script>
 }

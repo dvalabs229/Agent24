@@ -1,4 +1,5 @@
 using Agent24.Data;
+using Agent24.Hubs;
 using Agent24.Models;
 using Agent24.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -74,6 +75,10 @@ builder.Services.AddSingleton<ConvertisseurHeure>();
 
 // File en mémoire des messages à traiter + service d'arrière-plan qui la lit.
 builder.Services.AddSingleton<FileMessages>();
+
+// Temps réel (SignalR fait partie d'ASP.NET Core) : le serveur prévient les navigateurs d'un commerce.
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<NotificateurConversations>();
 builder.Services.AddHostedService<TraitementMessagesService>();
 
 // wuzapi : le jeton admin et la clé HMAC viennent des secrets Codespaces
@@ -237,6 +242,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();
+
+// Hub SignalR (après l'authentification et l'autorisation) : seuls les comptes connectés peuvent s'y connecter.
+app.MapHub<ConversationsHub>("/hubs/conversations");
 
 // Vérification rapide que l'application tourne.
 app.MapGet("/health", () => Results.Ok(new { statut = "ok" }));

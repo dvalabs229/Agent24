@@ -78,22 +78,24 @@ document.addEventListener("click", function (e) {
 })();
 
 // Recherche instantanée dans la liste des conversations : filtre sur le nom du client, sans requête serveur.
+// filtrerConversations est aussi rappelée après chaque mise à jour de la liste (conversations-live.js).
 (function () {
   var champ = document.querySelector("[data-recherche-conversations]");
   if (!champ) return;
-  var lignes = document.querySelectorAll("[data-conv-nom]");
 
   function normaliser(texte) {
     return texte.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   }
 
-  champ.addEventListener("input", function () {
+  window.filtrerConversations = function () {
     var recherche = normaliser(champ.value.trim());
-    lignes.forEach(function (ligne) {
+    document.querySelectorAll("[data-conv-nom]").forEach(function (ligne) {
       var absent = recherche !== "" && normaliser(ligne.dataset.convNom).indexOf(recherche) === -1;
       ligne.classList.toggle("d-none", absent);
     });
-  });
+  };
+
+  champ.addEventListener("input", window.filtrerConversations);
 })();
 
 // Fil de discussion : défilement jusqu'au dernier message.

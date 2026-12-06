@@ -14,10 +14,14 @@ public class TraitementMessagesService : BackgroundService
     private readonly IServiceScopeFactory _scopes;
     private readonly LlmOptions _llmOptions;
     private readonly IConfiguration _config;
+    private readonly NotificateurConversations _notificateur;
     private readonly ILogger<TraitementMessagesService> _log;
 
-    public TraitementMessagesService(FileMessages file, IServiceScopeFactory scopes, IOptions<LlmOptions> llmOptions, IConfiguration config, ILogger<TraitementMessagesService> log)
+    public TraitementMessagesService(
+        FileMessages file, IServiceScopeFactory scopes, IOptions<LlmOptions> llmOptions, IConfiguration config,
+        NotificateurConversations notificateur, ILogger<TraitementMessagesService> log)
     {
+        _notificateur = notificateur;
         _file = file;
         _scopes = scopes;
         _llmOptions = llmOptions.Value;
@@ -176,6 +180,7 @@ public class TraitementMessagesService : BackgroundService
             await db.SaveChangesAsync(ct);
 
             _log.LogInformation("Message {Id} traité : réponse envoyée (conversation {ConversationId})", message.Id, conversation.Id);
+            await _notificateur.ConversationMiseAJourAsync(commerce.Id, conversation.Id);
             return;
         }
 
@@ -217,6 +222,9 @@ public class TraitementMessagesService : BackgroundService
 
         _log.LogInformation("Message {Id} traité : {Raison}, {Suite} (conversation {ConversationId})",
             message.Id, raisonAttente, dejaPrevenu ? "message d'attente déjà envoyé récemment" : "message d'attente envoyé", conversation.Id);
+
+        // La conversation est passée « À traiter » (et le message d'attente a pu partir).
+        await _notificateur.ConversationMiseAJourAsync(commerce.Id, conversation.Id);
     }
 
     // Les derniers messages de la conversation, du plus ancien au plus récent, jusqu'au message courant inclus.

@@ -11,10 +11,12 @@ public class ServiceMessages : IServiceMessages
     private static readonly SemaphoreSlim Verrou = new(1, 1);
 
     private readonly AppDbContext _db;
+    private readonly NotificateurConversations _notificateur;
 
-    public ServiceMessages(AppDbContext db)
+    public ServiceMessages(AppDbContext db, NotificateurConversations notificateur)
     {
         _db = db;
+        _notificateur = notificateur;
     }
 
     public async Task<Message?> EnregistrerEntrantAsync(
@@ -25,6 +27,8 @@ public class ServiceMessages : IServiceMessages
 
         // Un nom vide équivaut à "pas de nom" : il ne doit jamais effacer un nom déjà connu.
         nomClient = string.IsNullOrWhiteSpace(nomClient) ? null : nomClient.Trim();
+
+        Message? enregistre = null;
 
         await Verrou.WaitAsync(ct);
         try
@@ -90,11 +94,16 @@ public class ServiceMessages : IServiceMessages
                 throw;
             }
 
-            return message;
+            enregistre = message;
         }
         finally
         {
             Verrou.Release();
         }
+
+        // Après l'enregistrement et hors du verrou : un nouveau message client (jamais un doublon).
+        if (enregistre is not null)
+            await _notificateur.ConversationMiseAJourAsync(commerceId, enregistre.ConversationId);
+        return enregistre;
     }
 }

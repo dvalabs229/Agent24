@@ -19,10 +19,13 @@ public class WebhookController : Controller
     private readonly IServiceMessages _messages;
     private readonly FileMessages _file;
     private readonly AppDbContext _db;
+    private readonly NotificateurConversations _notificateur;
 
     public WebhookController(
-        ILogger<WebhookController> log, IOptions<WuzapiOptions> opt, IServiceMessages messages, FileMessages file, AppDbContext db)
+        ILogger<WebhookController> log, IOptions<WuzapiOptions> opt, IServiceMessages messages, FileMessages file, AppDbContext db,
+        NotificateurConversations notificateur)
     {
+        _notificateur = notificateur;
         _log = log;
         _opt = opt.Value;
         _messages = messages;
@@ -94,6 +97,13 @@ public class WebhookController : Controller
         _log.LogInformation(
             "Webhook wuzapi : commerce {CommerceId}, événement {Type}, message {Id}, {Caracteres} caractère(s)",
             commerceId, msg.TypeEvenement ?? "(inconnu)", msg.IdMessage ?? "(sans id)", msg.Texte?.Length ?? 0);
+
+        // Changement d'état de la connexion WhatsApp : on prévient la page Mon WhatsApp du commerce.
+        if (msg.TypeEvenement is "Connected" or "Disconnected" or "PairSuccess" or "LoggedOut" or "QR")
+        {
+            await _notificateur.WhatsappMisAJourAsync(commerceId.Value);
+            return Ok();
+        }
 
         // 4. Ce qu'on ignore (réponse 200 + une ligne de journal).
         if (msg.TypeEvenement != "Message")

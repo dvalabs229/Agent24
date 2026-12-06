@@ -4,7 +4,7 @@
     ViewData["MenuCompact"] = true;
 }
 
-<div class="conv-page">
+<div class="conv-page" data-conversation-ouverte="">
     <aside class="conv-liste">
         <partial name="_ListeConversations" model="Model.Conversations" />
     </aside>
@@ -14,3 +14,9 @@
         <p class="conv-vide">Choisissez une conversation pour la lire.</p>
     </section>
 </div>
+
+@section Scripts {
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    <script src="~/js/temps-reel.js" asp-append-version="true"></script>
+    <script src="~/js/conversations-live.js" asp-append-version="true"></script>
+}

@@ -10,6 +10,9 @@ public class WuzapiMessagerie : IMessagerie
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    // Événements demandés à wuzapi : les messages, et l'état de la connexion WhatsApp (page Mon WhatsApp en temps réel).
+    private static readonly string[] Evenements = { "Message", "Connected", "Disconnected", "PairSuccess", "LoggedOut", "QR" };
+
     private readonly HttpClient _http;
     private readonly WuzapiOptions _opt;
     private readonly ILogger<WuzapiMessagerie> _log;
@@ -35,7 +38,7 @@ public class WuzapiMessagerie : IMessagerie
         await ConfigurerHmacAsync(commerce, ct);
 
         var rep = await EnvoyerAsync(commerce, HttpMethod.Post, "/session/connect",
-            new { subscribe = new[] { "Message" }, immediate = true }, ct);
+            new { subscribe = Evenements, immediate = true }, ct);
         if (!rep.IsSuccessStatusCode)
             _log.LogWarning("wuzapi /session/connect a répondu {Code} (commerce {CommerceId})", (int)rep.StatusCode, commerce.Id);
     }
@@ -50,7 +53,7 @@ public class WuzapiMessagerie : IMessagerie
 
         // POST /webhook règle l'URL ET les événements : sans "events", wuzapi vide les abonnements.
         var rep = await EnvoyerAsync(commerce, HttpMethod.Post, "/webhook",
-            new { webhookURL = _opt.WebhookUrl, events = new[] { "Message" } }, ct);
+            new { webhookURL = _opt.WebhookUrl, events = Evenements }, ct);
         if (rep.IsSuccessStatusCode)
             _log.LogInformation("Webhook wuzapi défini sur {Url} (commerce {CommerceId})", _opt.WebhookUrl, commerce.Id);
         else
@@ -130,7 +133,7 @@ public class WuzapiMessagerie : IMessagerie
         var req = new HttpRequestMessage(HttpMethod.Post, "/admin/users");
         req.Headers.TryAddWithoutValidation("Authorization", _opt.AdminToken);
         req.Content = JsonContent.Create(
-            new { name = commerce.NomSessionWuzapi, token = jeton, webhook = _opt.WebhookUrl, events = "Message" }, options: Json);
+            new { name = commerce.NomSessionWuzapi, token = jeton, webhook = _opt.WebhookUrl, events = string.Join(",", Evenements) }, options: Json);
 
         var rep = await _http.SendAsync(req, ct);
         rep.EnsureSuccessStatusCode();
