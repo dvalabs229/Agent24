@@ -18,36 +18,52 @@ public class HomeController : Controller
     private readonly IMessagerie _messagerie;
     private readonly ICommerceCourant _commerceCourant;
     private readonly ConvertisseurHeure _heure;
+    private readonly ServiceQuota _quota;
     private readonly ILogger<HomeController> _log;
 
     public HomeController(
-        AppDbContext db, IMessagerie messagerie, ICommerceCourant commerceCourant, ConvertisseurHeure heure, ILogger<HomeController> log)
+        AppDbContext db, IMessagerie messagerie, ICommerceCourant commerceCourant, ConvertisseurHeure heure, ServiceQuota quota, ILogger<HomeController> log)
     {
         _db = db;
         _messagerie = messagerie;
         _commerceCourant = commerceCourant;
         _heure = heure;
+        _quota = quota;
         _log = log;
     }
 
     public async Task<IActionResult> Index(CancellationToken ct)
     {
+        var commerce = await _commerceCourant.ObtenirCommerceAsync(ct);
+        var whatsapp = await ObtenirEtatWhatsAppAsync(ct);
+
         var vm = new TableauDeBordViewModel
         {
-            Whatsapp = await ObtenirEtatWhatsAppAsync(ct)
+            NomCommerce = commerce.Nom,
+            Whatsapp = whatsapp,
+            AgentConfigure = !string.IsNullOrWhiteSpace(commerce.FicheCommerce)
         };
-
-        var commerceId = await _commerceCourant.ObtenirCommerceIdAsync(ct);
-
-        vm.NombreConversations = await _db.Conversations
-            .CountAsync(c => c.CommerceId == commerceId, ct);
 
         // « Aujourd'hui » = depuis minuit dans le fuseau du commerçant (les dates de la base sont en UTC).
         var debutJourUtc = _heure.DebutJourUtc();
         vm.MessagesRecusAujourdhui = await _db.Messages
-            .CountAsync(m => m.Conversation.CommerceId == commerceId
+            .CountAsync(m => m.Conversation.CommerceId == commerce.Id
                 && m.Sens == SensMessage.Entrant
                 && m.DateMessage >= debutJourUtc, ct);
+
+        // Seules les vraies réponses de l'agent : ni les messages du commerçant, ni les messages d'attente.
+        vm.ReponsesAgentAujourdhui = await _db.Messages
+            .CountAsync(m => m.Conversation.CommerceId == commerce.Id
+                && m.Sens == SensMessage.Sortant
+                && !m.EnvoyeParCommercant
+                && !m.EstMessageAttente
+                && m.DateMessage >= debutJourUtc, ct);
+
+        // Quota : réponses de l'agent sur tout l'historique, par rapport à la limite.
+        var utilises = await _quota.CompterUtilisesAsync(commerce.Id, ct);
+        var limite = _quota.Limite;
+        vm.PourcentageQuota = limite <= 0 ? 100 : Math.Min(100, (int)Math.Round(100.0 * utilises / limite));
+        vm.EtatAgent = CalculEtatAgent.Calculer(vm.WhatsappLie, commerce.AgentEnPause, utilises, limite);
 
         return View(vm);
     }

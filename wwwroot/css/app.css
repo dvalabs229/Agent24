@@ -4,7 +4,7 @@
    ========================================================================== */
 .app {
   --barre-largeur: 220px;
-  --trait: #E3E8E5;
+  --trait: #D9E0DB;
   --barre-fond: var(--noir); /* fond de la barre latérale */
 
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -123,4 +123,62 @@
   .app.app-compact .app-lien-texte { display: none; }
   .app.app-compact .app-lien { justify-content: center; padding: 0.7rem; }
   .app.app-compact .app-bas { border-top: 0; padding-top: 0; }
+}
+
+/* ==========================================================================
+   Éléments communs des pages connectées
+   ========================================================================== */
+.app .btn { font-weight: 500; border-radius: 8px; }
+.app .btn-outline-success { --bs-btn-bg: #fff; }
+
+/* En-tête de page : titre, phrase d'aide et statut à droite */
+.app .app-entete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.75rem 1.5rem; }
+.app .app-titre { margin: 0; font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; color: var(--texte); }
+.app .app-sous-titre { margin: 0.5rem 0 0; color: var(--texte-doux); }
+.app .app-section { margin-top: 3rem; }
+.app .app-titre-section { margin: 0 0 1rem; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; color: var(--texte); }
+
+/* Pastille de statut : un point et un texte */
+.app .app-statut { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--texte-doux); font-weight: 500; white-space: nowrap; }
+.app .app-statut-point { width: 10px; height: 10px; border-radius: 50%; background: #8C9892; }
+.app .app-statut-actif .app-statut-point { background: var(--vert); }
+.app .app-statut-attention .app-statut-point { background: #D99A1B; }
+
+/* Bandeau d'avertissement sobre */
+.app .app-bandeau { margin-top: 2rem; padding: 1rem 1.25rem; border: 1px solid #E0B04A; border-radius: 8px; background: #FFF6E0; }
+.app .app-bandeau a { margin-left: 0.25rem; font-weight: 500; white-space: nowrap; }
+
+/* ----- Accueil ----- */
+.app .accueil-etapes { border-bottom: 1px solid var(--trait); }
+.app .accueil-etape { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; padding: 1.5rem 0; border-top: 1px solid var(--trait); }
+.app .accueil-rond {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1.5px solid var(--vert);
+  border-radius: 50%;
+  color: var(--vert);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.app .accueil-rond.fait { background: var(--vert); color: #fff; }
+.app .accueil-etape-texte { flex: 1 1 16rem; min-width: 0; }
+.app .accueil-etape-titre { font-size: 1.05rem; font-weight: 600; }
+.app .accueil-etape-desc { color: var(--texte-doux); }
+.app .accueil-etape-note { margin-top: 0.25rem; color: var(--texte-doux); font-size: 0.85rem; }
+.app .accueil-etape-action { flex-shrink: 0; }
+
+.app .accueil-chiffres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+.app .accueil-chiffre { padding-top: 1.25rem; border-top: 1px solid var(--trait); }
+.app .accueil-chiffre-valeur { font-size: 2.25rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+.app .accueil-chiffre-libelle { color: var(--texte-doux); }
+.app .accueil-aide { margin: 1.5rem 0 0; color: var(--texte-doux); font-size: 0.9rem; }
+.app .accueil-aide a { color: var(--vert); }
+
+@media (max-width: 575.98px) {
+  .app .accueil-chiffres { grid-template-columns: 1fr; gap: 0; }
+  .app .accueil-chiffre { padding-bottom: 1rem; }
 }

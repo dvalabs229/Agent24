@@ -1,67 +1,133 @@
+@using Agent24.Services
 @model TableauDeBordViewModel
 @{
     ViewData["Title"] = "Accueil";
+
+    var restantes = Model.EtapesRestantes;
+
+    // Pastille de statut : classe de couleur et libellé.
+    var (classeStatut, libelleStatut) = Model.EtatAgent switch
+    {
+        EtatAgent.Actif => ("actif", "Agent actif"),
+        EtatAgent.EnPause => ("attention", "Agent en pause"),
+        EtatAgent.QuotaAtteint => ("attention", "Quota atteint"),
+        _ => ("inactif", "Agent inactif")
+    };
+
+    // Phrase d'aide sous le titre.
+    var aide = restantes > 0
+        ? $"Il vous reste {restantes} {(restantes > 1 ? "étapes" : "étape")} pour que votre agent réponde à vos clients."
+        : Model.EtatAgent switch
+        {
+            EtatAgent.EnPause => "Votre agent est en pause : vos clients reçoivent un message d’attente et c’est vous qui répondez.",
+            EtatAgent.QuotaAtteint => "Votre quota gratuit est atteint : l’agent ne répond plus à vos clients.",
+            _ => "Votre agent répond à vos clients à votre place."
+        };
+
+    var courriel = Configuration["Contact:Email"];
 }
 
-<div class="mb-4">
-    <h1 class="h3 mb-1">Tableau de bord</h1>
-    <p class="text-muted mb-0">Votre agent commercial sur WhatsApp.</p>
+<div class="app-entete">
+    <div>
+        <h1 class="app-titre">Bienvenue, @Model.NomCommerce.</h1>
+        <p class="app-sous-titre">@aide</p>
+    </div>
+    <span class="app-statut app-statut-@classeStatut"><span class="app-statut-point"></span>@libelleStatut</span>
 </div>
 
-<div class="row g-3">
-    <div class="col-12 col-md-4">
-        <div class="card carte-stat h-100">
-            <div class="card-body d-flex flex-column">
-                <div class="libelle">WhatsApp</div>
+@if (restantes > 0)
+{
+    <section class="app-section">
+        <h2 class="app-titre-section">Pour démarrer</h2>
+        <div class="accueil-etapes">
+            @* 1. Compte : toujours fait *@
+            <div class="accueil-etape">
+                <span class="accueil-rond fait"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                <div class="accueil-etape-texte">
+                    <div class="accueil-etape-titre">Créer votre compte</div>
+                    <div class="accueil-etape-desc">Compte créé.</div>
+                </div>
+            </div>
 
-                @if (Model.Whatsapp == EtatWhatsApp.Connecte)
+            @* 2. WhatsApp *@
+            <div class="accueil-etape">
+                @if (Model.WhatsappLie)
                 {
-                    <div class="my-3"><span class="badge bg-success fs-6">Connecté</span></div>
-                    <p class="text-muted small">Votre numéro est lié : l'agent répond à vos clients.</p>
-                    <div class="mt-auto">
-                        <a class="btn btn-sm btn-outline-success" asp-controller="Whatsapp" asp-action="Index">Gérer la connexion</a>
-                    </div>
-                }
-                else if (Model.Whatsapp == EtatWhatsApp.NonConnecte)
-                {
-                    <div class="my-3"><span class="badge bg-warning text-dark fs-6">Non connecté</span></div>
-                    <p class="text-muted small">Aucun numéro n'est lié : l'agent ne peut pas répondre.</p>
-                    <div class="mt-auto">
-                        <a class="btn btn-sm btn-success" asp-controller="Whatsapp" asp-action="Index">Connecter WhatsApp</a>
+                    <span class="accueil-rond fait"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                    <div class="accueil-etape-texte">
+                        <div class="accueil-etape-titre">Connecter votre WhatsApp</div>
+                        <div class="accueil-etape-desc">Votre numéro est connecté.</div>
                     </div>
                 }
                 else
                 {
-                    <div class="my-3"><span class="badge bg-secondary fs-6">Indisponible</span></div>
-                    <p class="text-muted small">Impossible de joindre wuzapi pour le moment.</p>
-                    <div class="mt-auto">
-                        <a class="btn btn-sm btn-outline-success" asp-controller="Whatsapp" asp-action="Index">Voir la connexion</a>
+                    <span class="accueil-rond">2</span>
+                    <div class="accueil-etape-texte">
+                        <div class="accueil-etape-titre">Connecter votre WhatsApp</div>
+                        <div class="accueil-etape-desc">Scannez un QR code depuis votre téléphone. Vous gardez votre numéro actuel.</div>
+                        @if (Model.Whatsapp == EtatWhatsApp.Indisponible)
+                        {
+                            <div class="accueil-etape-note">Statut WhatsApp momentanément indisponible.</div>
+                        }
                     </div>
+                    <a class="btn btn-success accueil-etape-action" asp-controller="Whatsapp" asp-action="Index">Connecter WhatsApp</a>
+                }
+            </div>
+
+            @* 3. Agent *@
+            <div class="accueil-etape">
+                @if (Model.AgentConfigure)
+                {
+                    <span class="accueil-rond fait"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                    <div class="accueil-etape-texte">
+                        <div class="accueil-etape-titre">Configurer votre agent</div>
+                        <div class="accueil-etape-desc">Votre agent connaît votre commerce.</div>
+                    </div>
+                    <a class="btn btn-outline-success accueil-etape-action" asp-controller="Commerce" asp-action="Index">Modifier</a>
+                }
+                else
+                {
+                    <span class="accueil-rond">3</span>
+                    <div class="accueil-etape-texte">
+                        <div class="accueil-etape-titre">Configurer votre agent</div>
+                        <div class="accueil-etape-desc">Produits, tarifs, horaires et ton. L’agent répond uniquement à partir de ces informations.</div>
+                    </div>
+                    <a class="btn btn-outline-success accueil-etape-action" asp-controller="Commerce" asp-action="Index">Configurer l’agent</a>
                 }
             </div>
         </div>
-    </div>
+    </section>
+}
 
-    <div class="col-12 col-md-4">
-        <div class="card carte-stat h-100">
-            <div class="card-body d-flex flex-column">
-                <div class="libelle">Conversations</div>
-                <div class="valeur my-3">@Model.NombreConversations</div>
-                <p class="text-muted small">Clients qui ont écrit à votre numéro.</p>
-                <div class="mt-auto">
-                    <a class="btn btn-sm btn-outline-success" asp-controller="Conversations" asp-action="Index">Voir les conversations</a>
-                </div>
-            </div>
+@if (Model.EtatAgent == EtatAgent.QuotaAtteint)
+{
+    <div class="app-bandeau" role="status">
+        Votre quota gratuit est atteint : l’agent ne répond plus à vos clients. Les offres payantes arrivent bientôt.
+        <a asp-controller="Vitrine" asp-action="EnConstruction">Voir les offres</a>
+    </div>
+}
+
+<section class="app-section">
+    <h2 class="app-titre-section">Aujourd’hui</h2>
+    <div class="accueil-chiffres">
+        <div class="accueil-chiffre">
+            <div class="accueil-chiffre-valeur">@Model.MessagesRecusAujourdhui</div>
+            <div class="accueil-chiffre-libelle">Messages reçus</div>
+        </div>
+        <div class="accueil-chiffre">
+            <div class="accueil-chiffre-valeur">@Model.ReponsesAgentAujourdhui</div>
+            <div class="accueil-chiffre-libelle">Réponses de l’agent</div>
+        </div>
+        <div class="accueil-chiffre">
+            <div class="accueil-chiffre-valeur">@Model.PourcentageQuota %</div>
+            <div class="accueil-chiffre-libelle">Quotas</div>
         </div>
     </div>
-
-    <div class="col-12 col-md-4">
-        <div class="card carte-stat h-100">
-            <div class="card-body d-flex flex-column">
-                <div class="libelle">Messages reçus aujourd'hui</div>
-                <div class="valeur my-3">@Model.MessagesRecusAujourdhui</div>
-                <p class="text-muted small mb-0">Depuis minuit, messages de vos clients seulement.</p>
-            </div>
-        </div>
-    </div>
-</div>
+    <p class="accueil-aide">
+        @if (restantes > 0)
+        {
+            <text>Ces chiffres s’affichent dès que votre agent est actif. </text>
+        }
+        Besoin d’aide ? Écrivez-nous à <a href="mailto:@(courriel)">@courriel</a>.
+    </p>
+</section>
