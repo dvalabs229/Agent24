@@ -94,9 +94,9 @@
 .app .app-initiales:hover { background: rgba(255, 255, 255, 0.24); }
 .app .app-menu-compte { min-width: 14rem; padding: 1rem; background: var(--barre-fond); border-color: rgba(255, 255, 255, 0.15); }
 
-/* ----- Contenu : centré, 960px maximum ----- */
+/* ----- Contenu : centré, 1280px maximum ----- */
 .app .app-contenu { min-height: 100vh; }
-.app .app-contenu-interne { max-width: 960px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.app .app-contenu-interne { max-width: 1280px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 
 /* ----- À partir de md : barre fixe à gauche ----- */
 @media (min-width: 768px) {
@@ -115,7 +115,7 @@
   .app .app-logo { display: inline-block; }
 
   .app .app-contenu { margin-left: var(--barre-largeur); }
-  .app .app-contenu-interne { padding: 3rem 3rem 4rem; }
+  .app .app-contenu-interne { padding: 3rem 2.5rem 4rem; }
 
   /* Barre étroite : symbole du logo et icônes seules */
   .app.app-compact .app-tiroir .app-barre-corps { align-items: center; padding: 1.25rem 0.5rem; }
@@ -146,7 +146,7 @@
 
 /* Bandeau d'avertissement sobre */
 .app .app-bandeau { margin-top: 2rem; padding: 1rem 1.25rem; border: 1px solid #E0B04A; border-radius: 8px; background: #FFF6E0; }
-.app .app-bandeau a { margin-left: 0.25rem; font-weight: 500; white-space: nowrap; }
+.app .app-bandeau a { font-weight: 500; white-space: nowrap; }
 
 /* ----- Accueil ----- */
 .app .accueil-etapes { border-bottom: 1px solid var(--trait); }
