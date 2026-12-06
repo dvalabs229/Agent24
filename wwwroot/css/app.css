@@ -183,6 +183,86 @@
   .app .accueil-chiffre { padding-bottom: 1rem; }
 }
 
+/* ----- Accueil : activité (graphique et activité récente) ----- */
+.app .app-panneau { background: #fff; border: 1px solid var(--trait); border-radius: 12px; padding: 1.5rem; }
+.app .app-titre-panneau { margin: 0; font-size: 1.1rem; font-weight: 700; letter-spacing: -0.01em; }
+.app .activite-grille { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; margin-top: 3rem; }
+.app .activite-entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 1.5rem; }
+.app .activite-vide { margin: 2rem 0; color: var(--texte-doux); }
+.app .activite-voir { font-size: 0.9rem; font-weight: 600; }
+
+/* Graphique : une colonne par heure, agent en noir, commerçant en vert */
+.app .graph-legende { display: flex; gap: 1rem; color: var(--texte-doux); font-size: 0.85rem; }
+.app .graph-legende span, .app .graph-info-detail span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.app .graph-point { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.app .graph-agent { background: var(--noir); }
+.app .graph-resp { background: var(--vert); }
+
+.app .graph-barres { display: grid; grid-template-columns: repeat(24, 1fr); gap: 4px; height: 11rem; margin-bottom: 0.75rem; }
+.app .graph-col { position: relative; display: flex; align-items: flex-end; outline: none; }
+.app .graph-barre { position: relative; display: flex; flex-direction: column; width: 100%; transform-origin: bottom; animation: app-croissance 0.5s ease-out backwards; animation-delay: calc(var(--i) * 15ms); }
+.app .graph-barre > .graph-resp:first-child,
+.app .graph-barre > .graph-agent:first-child { border-radius: 3px 3px 0 0; }
+.app .graph-barre.vide { height: 3px; background: var(--trait); border-radius: 2px; }
+.app .graph-col:hover .graph-barre, .app .graph-col:focus .graph-barre { opacity: 0.8; }
+.app .graph-col.actuelle::after { content: ""; position: absolute; left: 0; right: 0; bottom: -7px; height: 3px; border-radius: 2px; background: #D99A1B; }
+
+/* Info-bulle au survol ou au focus */
+.app .graph-info {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  background: var(--noir);
+  color: #fff;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.15s ease, visibility 0.15s ease;
+}
+.app .graph-col.gauche .graph-info { left: 0; transform: none; }
+.app .graph-col.droite .graph-info { left: auto; right: 0; transform: none; }
+.app .graph-col:hover .graph-info, .app .graph-col:focus .graph-info { opacity: 1; visibility: visible; }
+.app .graph-info-detail { display: flex; gap: 0.9rem; margin-top: 0.15rem; color: #C9D1CC; }
+
+.app .graph-axe { display: grid; grid-template-columns: repeat(24, 1fr); gap: 4px; color: var(--texte-doux); font-size: 0.8rem; }
+.app .graph-axe span { position: relative; height: 1.1rem; }
+.app .graph-axe em { position: absolute; left: 50%; transform: translateX(-50%); font-style: normal; white-space: nowrap; }
+.app .graph-axe span:first-child em { left: 0; transform: none; }
+.app .graph-axe span:last-child em { left: auto; right: 0; transform: none; color: var(--texte); font-weight: 600; }
+
+/* Activité récente */
+.app .recent-liste { list-style: none; margin: 0; padding: 0; }
+.app .recent-ligne { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 0; border-top: 1px solid var(--trait); color: var(--texte); text-decoration: none; }
+.app .recent-liste li:first-child .recent-ligne { border-top: 0; padding-top: 0; }
+.app .recent-point { flex-shrink: 0; width: 8px; height: 8px; margin-top: 0.5rem; border-radius: 50%; }
+.app .recent-agent { background: var(--noir); }
+.app .recent-resp { background: var(--vert); }
+.app .recent-attente { background: #D99A1B; }
+.app .recent-texte { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.app .recent-texte strong { font-weight: 600; }
+.app .recent-texte small { display: block; color: var(--texte-doux); font-size: 0.8rem; }
+.app .recent-fleche { color: var(--texte-doux); transition: transform 0.15s ease; }
+.app .recent-ligne:hover .recent-texte strong { text-decoration: underline; }
+.app .recent-ligne:hover .recent-fleche { transform: translateX(3px); color: var(--vert); }
+
+@media (max-width: 991.98px) {
+  .app .activite-grille { grid-template-columns: 1fr; }
+}
+@media (max-width: 575.98px) {
+  .app .app-panneau { padding: 1.25rem; }
+  .app .graph-barres { height: 9rem; gap: 2px; }
+  .app .graph-axe { gap: 2px; }
+}
+
 /* ==========================================================================
    Animations : légères, et désactivées si le système demande moins de mouvement
    ========================================================================== */
@@ -193,6 +273,10 @@
 @keyframes app-menu-apparition {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
+}
+@keyframes app-croissance {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
 }
 @keyframes app-pulsation {
   0% { box-shadow: 0 0 0 0 rgba(31, 122, 80, 0.45); }

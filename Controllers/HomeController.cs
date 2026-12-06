@@ -65,7 +65,84 @@ public class HomeController : Controller
         vm.PourcentageQuota = limite <= 0 ? 100 : Math.Min(100, (int)Math.Round(100.0 * utilises / limite));
         vm.EtatAgent = CalculEtatAgent.Calculer(vm.WhatsappLie, commerce.AgentEnPause, utilises, limite);
 
+        // Graphique : 24 heures, de l'heure en cours moins 23 h jusqu'à l'heure en cours (fuseau du commerçant).
+        var maintenantLocal = _heure.Locale(DateTime.UtcNow);
+        var heureCourante = DebutHeure(maintenantLocal);
+        var premiere = heureCourante.AddHours(-23);
+
+        var envoyes = await _db.Messages
+            .Where(m => m.Conversation.CommerceId == commerce.Id
+                && m.Sens == SensMessage.Sortant
+                && !m.EstMessageAttente
+                && m.DateMessage >= DateTime.UtcNow.AddHours(-26))
+            .Select(m => new { m.DateMessage, m.EnvoyeParCommercant })
+            .ToListAsync(ct);
+
+        for (var i = 0; i < 24; i++)
+        {
+            var debut = premiere.AddHours(i);
+            var aujourdhui = debut.Date == heureCourante.Date;
+            var heure = debut.Hour.ToString("00") + " h";
+            vm.Barres.Add(new BarreActivite
+            {
+                Jour = aujourdhui ? "Aujourd’hui" : "Hier",
+                Plage = $"{debut.Hour} h à {(debut.Hour + 1) % 24} h",
+                Actuelle = i == 23,
+                Etiquette = i == 23 ? "Maintenant" : i % 6 == 0 ? (i == 0 && !aujourdhui ? "Hier " + heure : heure) : null
+            });
+        }
+        foreach (var m in envoyes)
+        {
+            var index = (int)(DebutHeure(_heure.Locale(m.DateMessage)) - premiere).TotalHours;
+            if (index < 0 || index > 23) continue;
+            if (m.EnvoyeParCommercant) vm.Barres[index].Responsable++;
+            else vm.Barres[index].Agent++;
+        }
+        vm.MaxBarre = Math.Max(1, vm.Barres.Max(b => b.Total));
+
+        // Activité récente : les 6 derniers messages envoyés.
+        var recents = await _db.Messages
+            .Where(m => m.Conversation.CommerceId == commerce.Id && m.Sens == SensMessage.Sortant)
+            .OrderByDescending(m => m.DateMessage).ThenByDescending(m => m.Id)
+            .Take(6)
+            .Select(m => new
+            {
+                m.DateMessage, m.EnvoyeParCommercant, m.EstMessageAttente,
+                m.ConversationId, m.Conversation.NomClient, m.Conversation.NumeroClient
+            })
+            .ToListAsync(ct);
+
+        vm.Activites = recents.Select(m => new ActiviteRecente
+        {
+            Type = m.EstMessageAttente ? TypeActivite.Attente
+                : m.EnvoyeParCommercant ? TypeActivite.Responsable
+                : TypeActivite.Agent,
+            Client = NomAffichage(m.NomClient, m.NumeroClient),
+            ConversationId = m.ConversationId,
+            Heure = TexteHeure(_heure.Locale(m.DateMessage), maintenantLocal)
+        }).ToList();
+
         return View(vm);
+    }
+
+    // Début de l'heure (minutes et secondes à zéro).
+    private static DateTime DebutHeure(DateTime d) => new(d.Year, d.Month, d.Day, d.Hour, 0, 0);
+
+    // « 14:09 » aujourd'hui, « Hier 14:09 » hier, sinon « 03/12 14:09 ».
+    private static string TexteHeure(DateTime date, DateTime maintenant)
+    {
+        if (date.Date == maintenant.Date) return date.ToString("HH:mm");
+        if (date.Date == maintenant.Date.AddDays(-1)) return "Hier " + date.ToString("HH:mm");
+        return date.ToString("dd/MM HH:mm");
+    }
+
+    // Nom du client s'il est connu, sinon son identifiant WhatsApp sans le suffixe (comme la liste des conversations).
+    private static string NomAffichage(string? nomClient, string numeroClient)
+    {
+        if (!string.IsNullOrWhiteSpace(nomClient)) return nomClient.Trim();
+
+        var arobase = numeroClient.IndexOf('@');
+        return arobase > 0 ? numeroClient[..arobase] : numeroClient;
     }
 
     // Page d'erreur : accessible sans connexion (une erreur peut survenir avant toute connexion).
