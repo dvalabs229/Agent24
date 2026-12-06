@@ -198,6 +198,7 @@
 
 .vitrine .auth-colonne { width: 100%; max-width: 400px; margin: 0 auto; }
 .vitrine .auth-fond { min-height: 100vh; background: var(--gris-fond); padding: 3rem 1rem; }
+.vitrine .fond-gris { background: var(--gris-fond); }
 .vitrine .auth-fond .auth-colonne { max-width: 460px; }
 
 .vitrine .auth-colonne h1 { font-size: 2rem; margin-bottom: 2rem; }
