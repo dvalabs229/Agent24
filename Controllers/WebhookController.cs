@@ -490,7 +490,7 @@ public class WebhookController : Controller
         return default;
     }
 
-    private static string? Chaine(JsonElement e) = e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+    private static string? Chaine(JsonElement e) => e.ValueKind == JsonValueKind.String ? e.GetString() : null;
 
     private static bool Booleen(JsonElement e) => e.ValueKind == JsonValueKind.True;
 
