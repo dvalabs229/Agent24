@@ -31,6 +31,12 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .Property(m => m.Sens)
             .HasConversion<string>();
 
+        // Valeur par défaut "Texte" : les messages déjà en base restent du texte après la migration.
+        modelBuilder.Entity<Message>()
+            .Property(m => m.TypeContenu)
+            .HasConversion<string>()
+            .HasDefaultValue(TypeContenu.Texte);
+
         modelBuilder.Entity<Conversation>()
             .Property(c => c.Mode)
             .HasConversion<string>();

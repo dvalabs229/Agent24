@@ -11,8 +11,11 @@ public interface IServiceMessages
     /// à la création de la conversation et mis à jour s'il change. Null ou vide = on ne touche à rien.
     /// "numeroTelephone" (facultatif) est le vrai numéro du client (chiffres seuls), quand wuzapi le fournit
     /// pour un identifiant @lid. Même règle : null ou vide = on ne touche à rien.
+    /// "typeContenu", "mediaChemin" (relatif), "mediaMime" et "dureeSecondes" décrivent un média (vocal, image, sticker).
+    /// Un vocal, une image ou un sticker est enregistré déjà traité (Traite = true) : l'agent ne le reprend pas.
     /// </summary>
     Task<Message?> EnregistrerEntrantAsync(
         int commerceId, string numeroClient, string? nomClient, string idExterne, string texte, DateTime dateMessage,
-        CancellationToken ct = default, string? numeroTelephone = null);
+        CancellationToken ct = default, string? numeroTelephone = null,
+        TypeContenu typeContenu = TypeContenu.Texte, string? mediaChemin = null, string? mediaMime = null, int? dureeSecondes = null);
 }

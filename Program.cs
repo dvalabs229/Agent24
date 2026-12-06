@@ -76,6 +76,9 @@ builder.Services.AddSingleton<ConvertisseurHeure>();
 // File en mémoire des messages à traiter + service d'arrière-plan qui la lit.
 builder.Services.AddSingleton<FileMessages>();
 
+// Fichiers reçus des clients (vocaux, images, stickers) : section "Medias" de appsettings.json.
+builder.Services.AddSingleton<StockageMedias>();
+
 // Temps réel (SignalR fait partie d'ASP.NET Core) : le serveur prévient les navigateurs d'un commerce.
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<NotificateurConversations>();

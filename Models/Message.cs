@@ -12,7 +12,16 @@ public class Message
     public string? IdExterne { get; set; }
 
     public SensMessage Sens { get; set; }
+    // Ce que l'agent lit : texte du client, légende d'une image, plus tard transcription d'un vocal.
     public string Texte { get; set; } = "";
+
+    // Nature du contenu (les messages existants sont du texte).
+    public TypeContenu TypeContenu { get; set; } = TypeContenu.Texte;
+
+    // Fichier joint : chemin RELATIF dans le dossier des médias (jamais un chemin absolu), type MIME, durée d'un vocal.
+    public string? MediaChemin { get; set; }
+    public string? MediaMime { get; set; }
+    public int? DureeSecondes { get; set; }
     public DateTime DateMessage { get; set; } = DateTime.UtcNow;
 
     public bool Traite { get; set; } = false;

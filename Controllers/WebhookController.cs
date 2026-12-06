@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Agent24.Data;
+using Agent24.Models;
 using Agent24.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,12 +21,14 @@ public class WebhookController : Controller
     private readonly FileMessages _file;
     private readonly AppDbContext _db;
     private readonly NotificateurConversations _notificateur;
+    private readonly StockageMedias _stockage;
 
     public WebhookController(
         ILogger<WebhookController> log, IOptions<WuzapiOptions> opt, IServiceMessages messages, FileMessages file, AppDbContext db,
-        NotificateurConversations notificateur)
+        NotificateurConversations notificateur, StockageMedias stockage)
     {
         _notificateur = notificateur;
+        _stockage = stockage;
         _log = log;
         _opt = opt.Value;
         _messages = messages;
@@ -128,9 +131,10 @@ public class WebhookController : Controller
             return Ok();
         }
 
-        if (string.IsNullOrWhiteSpace(msg.Texte))
+        // Seul un message dont on ne reconnaît aucun contenu est ignoré (réaction, message technique...).
+        if (msg.Contenu is null)
         {
-            _log.LogInformation("Message ignoré : sans texte (image, audio ou autre) ({Id})", msg.IdMessage);
+            _log.LogInformation("Message ignoré : aucun contenu reconnu ({Id})", msg.IdMessage);
             return Ok();
         }
 
@@ -140,21 +144,30 @@ public class WebhookController : Controller
             return Ok();
         }
 
+        // Vocal, image, sticker : le fichier est décodé et stocké ici. Texte et NonSupporte passent tels quels.
+        var contenu = await PreparerContenuAsync(commerceId.Value, msg);
+
         // 5. Enregistrement unique. On ne passe pas RequestAborted : même si wuzapi raccroche,
         // on termine l'enregistrement plutôt que de perdre le message.
         var enregistre = await _messages.EnregistrerEntrantAsync(
-            commerceId.Value, msg.Chat!, msg.NomClient, msg.IdMessage, msg.Texte, msg.DateMessage ?? DateTime.UtcNow,
-            numeroTelephone: msg.NumeroTelephone);
+            commerceId.Value, msg.Chat!, msg.NomClient, msg.IdMessage, contenu.Texte, msg.DateMessage ?? DateTime.UtcNow,
+            numeroTelephone: msg.NumeroTelephone,
+            typeContenu: contenu.Type, mediaChemin: contenu.Chemin, mediaMime: contenu.Mime, dureeSecondes: contenu.Duree);
 
         if (enregistre is null)
+        {
             _log.LogInformation("Message {Id} déjà enregistré : doublon ignoré", msg.IdMessage);
+            _stockage.Supprimer(contenu.Chemin); // le fichier du doublon ne sert à rien
+        }
         else
         {
-            _log.LogInformation("Message {Id} enregistré (conversation {ConversationId})", msg.IdMessage, enregistre.ConversationId);
+            _log.LogInformation("Message {Id} enregistré (conversation {ConversationId}, contenu {Type})",
+                msg.IdMessage, enregistre.ConversationId, enregistre.TypeContenu);
 
             // Étape 4a : le traitement se fait en arrière-plan, on répond 200 tout de suite.
             // Jamais pour un doublon : seul un message nouvellement enregistré est enfilé.
-            _file.Enfiler(enregistre.Id);
+            // Vocal, image et sticker sont déjà marqués traités : l'agent ne les reprend pas (étapes 4 et 5).
+            if (!enregistre.Traite) _file.Enfiler(enregistre.Id);
         }
 
         return Ok();
@@ -170,7 +183,25 @@ public class WebhookController : Controller
         DateTime? DateMessage = null,
         string? NumeroTelephone = null,
         bool DeMoi = false,
-        bool Groupe = false);
+        bool Groupe = false,
+        TypeContenu? Contenu = null, // null = rien de reconnu dans le message
+        string? Mime = null,
+        int? DureeSecondes = null,
+        string? Base64 = null,
+        string Cles = ""); // noms des clés à la racine du JSON (diagnostic, jamais de valeurs)
+
+    // Message prêt à être enregistré : le texte lu par l'agent et, pour un média, son fichier stocké.
+    private record ContenuPret(TypeContenu Type, string Texte, string? Chemin = null, string? Mime = null, int? Duree = null);
+
+    private const string TexteFichierIllisible = "[Le client a envoyé un fichier que tu ne peux pas ouvrir.]";
+    private const string TexteFichierVolumineux = "[Le client a envoyé un fichier trop volumineux que tu ne peux pas ouvrir.]";
+
+    // Clés de message sans contenu pour le client (réaction, message technique...) : on les ignore.
+    private static readonly HashSet<string> ClesTechniques = new()
+    {
+        "messageContextInfo", "senderKeyDistributionMessage", "protocolMessage", "reactionMessage",
+        "encReactionMessage", "editedMessage", "conversation", "extendedTextMessage"
+    };
 
     // jsonData ressemble à : { "event": { "Info": {...}, "Message": {...} }, "type": "Message" }
     private static MessageWuzapi LireMessage(string? jsonData)
@@ -187,6 +218,66 @@ public class WebhookController : Controller
             if (string.IsNullOrWhiteSpace(texte))
                 texte = Chaine(Prop(Prop(message, "extendedTextMessage"), "text"));
 
+            // Type de contenu. Texte d'abord ; sinon média ; sinon type non géré (texte de remplacement lu par l'agent).
+            TypeContenu? contenu = null;
+            string? mime = null;
+            int? duree = null;
+            if (!string.IsNullOrWhiteSpace(texte))
+            {
+                contenu = TypeContenu.Texte;
+            }
+            else if (message.ValueKind == JsonValueKind.Object)
+            {
+                var audio = Prop(message, "audioMessage");
+                var image = Prop(message, "imageMessage");
+                var sticker = Prop(message, "stickerMessage");
+
+                if (audio.ValueKind == JsonValueKind.Object)
+                {
+                    contenu = TypeContenu.Vocal;
+                    mime = Chaine(Prop(audio, "mimetype"));
+                    duree = Entier(Prop(audio, "seconds"));
+                    texte = "";
+                }
+                else if (image.ValueKind == JsonValueKind.Object)
+                {
+                    contenu = TypeContenu.Image;
+                    mime = Chaine(Prop(image, "mimetype"));
+                    texte = Chaine(Prop(image, "caption")) ?? ""; // la légende est le texte lu par l'agent
+                }
+                else if (sticker.ValueKind == JsonValueKind.Object)
+                {
+                    contenu = TypeContenu.Sticker;
+                    mime = Chaine(Prop(sticker, "mimetype"));
+                    texte = "";
+                }
+                else
+                {
+                    var mot = MotNonSupporte(message);
+                    if (mot is not null)
+                    {
+                        contenu = TypeContenu.NonSupporte;
+                        texte = $"[Le client a envoyé {mot} que tu ne peux pas ouvrir.]";
+                    }
+                }
+            }
+
+            // wuzapi joint le fichier à la RACINE du JSON (base64, mimeType, fileName), à côté de event et type.
+            // Lecture tolérante : on ne dépend ni de la casse des noms ni de leur présence.
+            string? base64 = null, mimeRacine = null;
+            var cles = new List<string>();
+            if (racine.ValueKind == JsonValueKind.Object)
+            {
+                var media = contenu is TypeContenu.Vocal or TypeContenu.Image or TypeContenu.Sticker;
+                foreach (var p in racine.EnumerateObject())
+                {
+                    cles.Add(p.Name);
+                    if (!media) continue;
+                    if (p.Name.Equals("base64", StringComparison.OrdinalIgnoreCase)) base64 = Chaine(p.Value);
+                    else if (p.Name.Equals("mimeType", StringComparison.OrdinalIgnoreCase)) mimeRacine = Chaine(p.Value);
+                }
+            }
+
             DateTime? date = null;
             if (DateTime.TryParse(Chaine(Prop(info, "Timestamp")), CultureInfo.InvariantCulture,
                     DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var d))
@@ -201,11 +292,120 @@ public class WebhookController : Controller
                 DateMessage: date,
                 NumeroTelephone: NumeroDepuisJid(Chaine(Prop(info, "SenderAlt"))), // vrai numéro quand Chat est un @lid
                 DeMoi: Booleen(Prop(info, "IsFromMe")),
-                Groupe: Booleen(Prop(info, "IsGroup")));
+                Groupe: Booleen(Prop(info, "IsGroup")),
+                Contenu: contenu,
+                Mime: mimeRacine ?? mime,
+                DureeSecondes: duree,
+                Base64: base64,
+                Cles: string.Join(",", cles));
         }
         catch (JsonException)
         {
             return new MessageWuzapi();
+        }
+    }
+
+    // Pour un type de message qu'on ne sait pas ouvrir : le mot utilisé dans le texte de remplacement.
+    // Null si le message n'a aucun contenu pour le client (réaction, message technique...).
+    private static string? MotNonSupporte(JsonElement message)
+    {
+        foreach (var p in message.EnumerateObject())
+        {
+            switch (p.Name)
+            {
+                case "videoMessage": return "une vidéo";
+                case "documentMessage" or "documentWithCaptionMessage": return "un document";
+                case "locationMessage" or "liveLocationMessage": return "une position";
+                case "contactMessage" or "contactsArrayMessage": return "un contact";
+            }
+        }
+
+        foreach (var p in message.EnumerateObject())
+            if (!ClesTechniques.Contains(p.Name)) return "une pièce jointe";
+
+        return null;
+    }
+
+    // Vocal, image, sticker : décode et stocke le fichier. Tout échec (base64 absent ou invalide, fichier trop gros,
+    // disque) donne un message NonSupporte avec un texte de remplacement. Jamais de contenu ni de base64 dans le journal.
+    private async Task<ContenuPret> PreparerContenuAsync(int commerceId, MessageWuzapi msg)
+    {
+        var type = msg.Contenu!.Value;
+        if (type is TypeContenu.Texte or TypeContenu.NonSupporte)
+            return new ContenuPret(type, msg.Texte ?? "");
+
+        var mime = (msg.Mime ?? "").Split(';')[0].Trim().ToLowerInvariant();
+        if (mime.Length == 0) mime = null;
+
+        // Certaines versions préfixent le base64 d'un « data:...;base64, ».
+        var b64 = msg.Base64;
+        if (b64 is not null && b64.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+        {
+            var virgule = b64.IndexOf(',');
+            if (virgule >= 0) b64 = b64[(virgule + 1)..];
+        }
+
+        byte[]? octets = null;
+        long taille = 0;
+        string? probleme = null;
+        var tropGros = false;
+
+        if (string.IsNullOrEmpty(b64))
+        {
+            probleme = "base64 absent";
+        }
+        else
+        {
+            // Estimation avant de décoder : on ne décode pas un fichier manifestement trop gros.
+            taille = (long)b64.Length / 4 * 3;
+            if (taille - 2 > _stockage.TailleMaxOctets)
+            {
+                tropGros = true;
+            }
+            else
+            {
+                try
+                {
+                    octets = Convert.FromBase64String(b64);
+                    taille = octets.Length;
+                    tropGros = taille > _stockage.TailleMaxOctets;
+                }
+                catch (FormatException)
+                {
+                    probleme = "base64 invalide";
+                }
+            }
+        }
+
+        // Diagnostic : aucune valeur de message, seulement des types et des tailles.
+        _log.LogInformation(
+            "Média reçu : type {Type}, clés à la racine [{Cles}], mimeType {Mime}, taille {Octets} octet(s), durée {Duree} s",
+            type, msg.Cles, mime ?? "(absent)", taille, msg.DureeSecondes?.ToString() ?? "(sans)");
+
+        if (tropGros)
+        {
+            _log.LogWarning("Média {Type} ({Id}) non enregistré : fichier trop volumineux (maximum {Max} octets)",
+                type, msg.IdMessage, _stockage.TailleMaxOctets);
+            return new ContenuPret(TypeContenu.NonSupporte, TexteFichierVolumineux);
+        }
+
+        if (octets is null)
+        {
+            _log.LogWarning("Média {Type} ({Id}) non enregistré : {Probleme}. Vérifiez les clés à la racine du JSON dans la ligne précédente.",
+                type, msg.IdMessage, probleme);
+            return new ContenuPret(TypeContenu.NonSupporte, TexteFichierIllisible);
+        }
+
+        try
+        {
+            var chemin = await _stockage.EnregistrerAsync(commerceId, octets, mime);
+            return new ContenuPret(type, msg.Texte ?? "", chemin, mime, msg.DureeSecondes);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Le message reste enregistré : on répond 200 plutôt que de le perdre.
+            _log.LogError(ex, "Média {Type} ({Id}) non enregistré : écriture impossible dans le dossier des médias", type, msg.IdMessage);
+            return new ContenuPret(TypeContenu.NonSupporte, TexteFichierIllisible);
         }
     }
 
@@ -229,6 +429,12 @@ public class WebhookController : Controller
     private static string? Chaine(JsonElement e) => e.ValueKind == JsonValueKind.String ? e.GetString() : null;
 
     private static bool Booleen(JsonElement e) => e.ValueKind == JsonValueKind.True;
+
+    // Entier JSON (nombre, ou texte numérique), sinon null.
+    private static int? Entier(JsonElement e) =>
+        e.ValueKind == JsonValueKind.Number && e.TryGetInt32(out var n) ? n
+        : e.ValueKind == JsonValueKind.String && int.TryParse(e.GetString(), out var t) ? t
+        : null;
 
     // HMAC-SHA256 du corps brut, comparé à l'en-tête x-hmac-signature (hexadécimal).
     private bool SignatureValide(byte[] corps)

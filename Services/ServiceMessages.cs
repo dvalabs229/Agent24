@@ -21,7 +21,8 @@ public class ServiceMessages : IServiceMessages
 
     public async Task<Message?> EnregistrerEntrantAsync(
         int commerceId, string numeroClient, string? nomClient, string idExterne, string texte, DateTime dateMessage,
-        CancellationToken ct = default, string? numeroTelephone = null)
+        CancellationToken ct = default, string? numeroTelephone = null,
+        TypeContenu typeContenu = TypeContenu.Texte, string? mediaChemin = null, string? mediaMime = null, int? dureeSecondes = null)
     {
         numeroTelephone = string.IsNullOrWhiteSpace(numeroTelephone) ? null : numeroTelephone.Trim();
 
@@ -74,8 +75,13 @@ public class ServiceMessages : IServiceMessages
                 IdExterne = idExterne,
                 Sens = SensMessage.Entrant,
                 Texte = texte,
+                TypeContenu = typeContenu,
+                MediaChemin = mediaChemin,
+                MediaMime = mediaMime,
+                DureeSecondes = dureeSecondes,
                 DateMessage = dateMessage,
-                Traite = false
+                // Vocal, image, sticker : pas encore traités par l'agent (étapes 4 et 5), donc jamais enfilés.
+                Traite = typeContenu is TypeContenu.Vocal or TypeContenu.Image or TypeContenu.Sticker
             };
             _db.Messages.Add(message);
 
