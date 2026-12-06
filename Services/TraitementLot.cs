@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Agent24.Data;
 using Agent24.Models;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,8 @@ public class TraitementLot
 
     private readonly IServiceScopeFactory _scopes;
     private readonly FileMessages _file;
+    private readonly StockageMedias _medias;
+    private readonly TranscriptionOptions _transcription;
     private readonly LlmOptions _llmOptions;
     private readonly IConfiguration _config;
     private readonly NotificateurConversations _notificateur;
@@ -21,11 +24,14 @@ public class TraitementLot
     private readonly SemaphoreSlim _appelsLlm; // limite les appels simultanés au LLM
 
     public TraitementLot(
-        IServiceScopeFactory scopes, FileMessages file, IOptions<LlmOptions> llmOptions, IConfiguration config,
+        IServiceScopeFactory scopes, FileMessages file, StockageMedias medias, IOptions<LlmOptions> llmOptions,
+        IOptions<TranscriptionOptions> transcription, IConfiguration config,
         NotificateurConversations notificateur, ILogger<TraitementLot> log)
     {
         _scopes = scopes;
         _file = file;
+        _medias = medias;
+        _transcription = transcription.Value;
         _llmOptions = llmOptions.Value;
         _config = config;
         _notificateur = notificateur;
@@ -53,12 +59,12 @@ public class TraitementLot
             }
 
             // Le lot : messages entrants non traités, du plus ancien au plus récent.
-            // Vocal et image n'y entrent pas tant que les étapes 4 et 5 ne sont pas faites.
+            // Les vocaux y entrent (transcrits en préparant le lot) ; l'image n'y entre pas tant que l'étape 5 n'est pas faite.
             var lot = await db.Messages
                 .Where(m => m.ConversationId == conversationId
                     && m.Sens == SensMessage.Entrant
                     && !m.Traite
-                    && (m.TypeContenu == TypeContenu.Texte || m.TypeContenu == TypeContenu.NonSupporte))
+                    && (m.TypeContenu == TypeContenu.Texte || m.TypeContenu == TypeContenu.NonSupporte || m.TypeContenu == TypeContenu.Vocal))
                 .OrderBy(m => m.Id)
                 .ToListAsync(ct);
             if (lot.Count == 0) return false;
@@ -111,7 +117,7 @@ public class TraitementLot
         {
             // Étape 1 : préparer le lot. Étape 2 : répondre.
             // Si le LLM ou l'envoi échoue, l'exception remonte : c'est le mécanisme de nouvel essai qui prend le relais.
-            var historique = await PreparerLotAsync(db, conversation.Id, lot, ct);
+            var historique = await PreparerLotAsync(scope, db, conversation, lot, ct);
             var prompt = ConstructeurPrompt.Construire(commerce);
 
             // Pour surveiller le coût : on journalise des tailles, jamais le contenu des messages.
@@ -143,11 +149,82 @@ public class TraitementLot
         await RepondreAsync(messagerie, db, conversation, lot, raisonAttente, texteReponse, ct);
     }
 
-    // Préparation du lot : pour l'instant, seulement le texte. Les étapes 4 et 5 y ajouteront transcriptions et images.
+    // Préparation du lot : transcription des vocaux (l'étape 5 y ajoutera les images), puis historique pour le LLM.
     // Retourne l'historique envoyé au LLM, du plus ancien au plus récent, jusqu'au dernier message du lot inclus.
-    private async Task<List<MessageLlm>> PreparerLotAsync(AppDbContext db, int conversationId, List<Message> lot, CancellationToken ct)
+    private async Task<List<MessageLlm>> PreparerLotAsync(IServiceScope scope, AppDbContext db, Conversation conversation, List<Message> lot, CancellationToken ct)
     {
-        return await ChargerHistoriqueAsync(db, conversationId, lot.Max(m => m.Id), ct);
+        // Un vocal déjà transcrit (Texte rempli) n'est jamais retranscrit ; un vocal trop long n'est pas écouté.
+        var aTranscrire = lot
+            .Where(m => m.TypeContenu == TypeContenu.Vocal && string.IsNullOrWhiteSpace(m.Texte) && !EstTropLong(m.DureeSecondes))
+            .ToList();
+
+        if (aTranscrire.Count > 0)
+        {
+            var transcripteur = scope.ServiceProvider.GetRequiredService<ITranscripteur>();
+            foreach (var vocal in aTranscrire)
+            {
+                var texte = await TranscrireVocalAsync(transcripteur, vocal, ct);
+                if (texte is null || !ContientDuTexte(texte)) continue; // inaudible : Texte reste vide
+
+                vocal.Texte = texte;
+                await db.SaveChangesAsync(ct);
+                // Le commerçant voit la transcription apparaître.
+                await _notificateur.ConversationMiseAJourAsync(conversation.CommerceId, conversation.Id);
+            }
+        }
+
+        return await ChargerHistoriqueAsync(db, conversation.Id, lot.Max(m => m.Id), ct);
+    }
+
+    // Transcrit un vocal : un second essai immédiat si l'appel échoue. Retourne null si le vocal reste intranscriptible
+    // (fichier introuvable ou deux échecs) : il est alors traité comme inaudible, sans faire échouer le lot.
+    // Journal : durée, taille, temps d'appel. Jamais le texte ni le contenu.
+    private async Task<string?> TranscrireVocalAsync(ITranscripteur transcripteur, Message vocal, CancellationToken ct)
+    {
+        byte[] audio;
+        using (var flux = _medias.Ouvrir(vocal.MediaChemin))
+        {
+            if (flux is null)
+            {
+                _log.LogWarning("Vocal {Id} : fichier introuvable, considéré comme inaudible", vocal.Id);
+                return null;
+            }
+            using var memoire = new MemoryStream();
+            await flux.CopyToAsync(memoire, ct);
+            audio = memoire.ToArray();
+        }
+
+        for (var essai = 1; essai <= 2; essai++)
+        {
+            var chrono = Stopwatch.StartNew();
+            try
+            {
+                var texte = await transcripteur.TranscrireAsync(audio, vocal.MediaMime ?? "audio/ogg", ct);
+                _log.LogInformation("Transcription du vocal {Id} : durée {Duree} s, {Octets} octet(s), appel de {Millisecondes} ms",
+                    vocal.Id, vocal.DureeSecondes?.ToString() ?? "(inconnue)", audio.Length, chrono.ElapsedMilliseconds);
+                return (texte ?? "").Trim();
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested) // un délai dépassé n'est pas un arrêt de l'application
+            {
+                _log.LogWarning("Transcription du vocal {Id} impossible (essai {Essai}/2, {Millisecondes} ms) : {Erreur}",
+                    vocal.Id, essai, chrono.ElapsedMilliseconds, ex.Message);
+            }
+        }
+
+        return null;
+    }
+
+    private bool EstTropLong(int? dureeSecondes) => dureeSecondes > _transcription.DureeMaxSecondes;
+
+    // Une transcription faite seulement de ponctuation ou d'espaces compte comme « inaudible ».
+    private static bool ContientDuTexte(string? texte) => texte is not null && texte.Any(char.IsLetterOrDigit);
+
+    // Texte d'un vocal tel que le LLM le reçoit (construit à la volée, jamais stocké).
+    private string TexteVocalPourLlm(string? transcription, int? dureeSecondes)
+    {
+        if (EstTropLong(dureeSecondes)) return "[Message vocal trop long, non écouté]";
+        if (!ContientDuTexte(transcription)) return "[Message vocal inaudible, la transcription a échoué ou est vide]";
+        return "[Message vocal, transcription automatique] " + transcription!.Trim();
     }
 
     // Envoi de la réponse (ou du message d'attente), enregistrement du message sortant, marquage du lot, notification.
@@ -242,14 +319,17 @@ public class TraitementLot
             .Where(m => m.ConversationId == conversationId && m.Id <= idDernierDuLot)
             .OrderByDescending(m => m.Id)
             .Take(nombre)
-            .Select(m => new { m.Sens, m.Texte })
+            .Select(m => new { m.Sens, m.Texte, m.TypeContenu, m.DureeSecondes })
             .ToListAsync(ct);
         lignes.Reverse(); // du plus ancien au plus récent
 
         var resultat = new List<MessageLlm>();
         foreach (var ligne in lignes)
         {
-            if (string.IsNullOrWhiteSpace(ligne.Texte)) continue; // l'API refuse un texte vide
+            // Un vocal client est toujours annoncé comme tel ; pour les autres messages, l'API refuse un texte vide.
+            var estVocal = ligne.Sens == SensMessage.Entrant && ligne.TypeContenu == TypeContenu.Vocal;
+            var texte = estVocal ? TexteVocalPourLlm(ligne.Texte, ligne.DureeSecondes) : ligne.Texte;
+            if (string.IsNullOrWhiteSpace(texte)) continue;
 
             var role = ligne.Sens == SensMessage.Entrant ? "user" : "assistant";
 
@@ -258,9 +338,9 @@ public class TraitementLot
 
             // Deux messages de même rôle à la suite sont fusionnés en un seul : c'est ce qui regroupe le lot.
             if (resultat.Count > 0 && resultat[^1].Role == role)
-                resultat[^1] = resultat[^1] with { Texte = resultat[^1].Texte + "\n" + ligne.Texte };
+                resultat[^1] = resultat[^1] with { Texte = resultat[^1].Texte + "\n" + texte };
             else
-                resultat.Add(new MessageLlm(role, ligne.Texte));
+                resultat.Add(new MessageLlm(role, texte));
         }
 
         return resultat;

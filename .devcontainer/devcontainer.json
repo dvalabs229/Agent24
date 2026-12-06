@@ -9,6 +9,9 @@
   "secrets": {
     "WUZAPI_ADMIN_TOKEN": {
       "description": "Jeton admin de wuzapi (choisis une longue chaîne aléatoire)."
+    },
+    "TRANSCRIPTION_API_KEY": {
+      "description": "Clé d'API du service de transcription des vocaux (Groq, ou OpenAI)."
     }
   },
   "forwardPorts": [5119, 8080],

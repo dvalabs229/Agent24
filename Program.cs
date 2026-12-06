@@ -120,6 +120,18 @@ else
         client.Timeout = TimeSpan.FromSeconds(30);
     });
 }
+// Transcription des vocaux : API compatible OpenAI (Groq par défaut). La clé vient du secret Codespaces TRANSCRIPTION_API_KEY.
+builder.Services.Configure<TranscriptionOptions>(o =>
+{
+    builder.Configuration.GetSection("Transcription").Bind(o);
+    o.ApiKey = builder.Configuration["TRANSCRIPTION_API_KEY"] ?? "";
+});
+builder.Services.AddHttpClient<ITranscripteur, TranscripteurWhisper>((sp, client) =>
+{
+    var o = sp.GetRequiredService<IOptions<TranscriptionOptions>>().Value;
+    client.BaseAddress = new Uri(o.BaseUrl.EndsWith('/') ? o.BaseUrl : o.BaseUrl + "/");
+    client.Timeout = TimeSpan.FromSeconds(Math.Max(1, o.DelaiSecondes));
+});
 builder.Services.AddHttpClient<IMessagerie, WuzapiMessagerie>((sp, client) =>
 {
     var o = sp.GetRequiredService<IOptions<WuzapiOptions>>().Value;
