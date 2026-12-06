@@ -6,12 +6,6 @@
 }
 
 <div class="row g-0 min-vh-100">
-    <div class="col-md-6 d-none d-md-block">
-        <div class="photo-cadre sans-coins">
-            <span class="photo-legende">Photo : une commerçante répond à ses clients depuis son téléphone</span>
-            <img loading="lazy" src="~/img/vitrine/connexion.jpg" alt="Une commerçante répond à ses clients depuis son téléphone" onerror="this.style.display='none'" />
-        </div>
-    </div>
     <div class="col-md-6 d-flex flex-column px-3 py-4">
         <div class="auth-colonne">
             <a asp-controller="Vitrine" asp-action="Accueil" class="text-decoration-none"><partial name="_Logo" /></a>
@@ -47,6 +41,12 @@
 
                 <p class="mt-4 mb-0 text-muted">Pas encore de compte ? <a class="auth-lien" asp-action="Inscription">Créez-le gratuitement</a></p>
             </div>
+        </div>
+    </div>
+    <div class="col-md-6 d-none d-md-block">
+        <div class="photo-cadre sans-coins">
+            <span class="photo-legende">Photo : une commerçante répond à ses clients depuis son téléphone</span>
+            <img loading="lazy" src="~/img/vitrine/connexion.jpg" alt="Une commerçante répond à ses clients depuis son téléphone" onerror="this.style.display='none'" />
         </div>
     </div>
 </div>
