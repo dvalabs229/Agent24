@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using Agent24.Data;
 using Agent24.Models;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,9 @@ namespace Agent24.Services;
 public class TraitementLot
 {
     private const int MaxEssais = 3;
+    private const int MaxCaracteresAttente = 300;
+    private const string MessageAttenteParDefaut =
+        "Merci pour votre message. Le responsable de la boutique vous écrira très bientôt. / Thank you for your message. The shop manager will write to you very soon.";
     private static readonly TimeSpan DelaiNouvelEssai = TimeSpan.FromSeconds(5);
 
     // Images (et stickers) transmises au LLM : au plus 4 par appel, dans ces formats seulement.
@@ -106,6 +110,8 @@ public class TraitementLot
         // Raison pour laquelle le client reçoit le message d'attente au lieu d'une réponse de l'agent (null = réponse normale).
         string? raisonAttente = null;
         string? texteReponse = null;
+        // Message d'attente à envoyer s'il y a lieu (null = celui de la configuration).
+        string? texteAttente = null;
 
         if (conversation.AttenteResponsable)
         {
@@ -121,6 +127,10 @@ public class TraitementLot
             if (await quota.CompterUtilisesAsync(commerce.Id, ct) >= quota.Limite)
                 raisonAttente = "quota atteint";
         }
+
+        // Sans appel au LLM : on renvoie le dernier message d'attente de la conversation, donc dans la langue du client.
+        if (raisonAttente is not null)
+            texteAttente = await DernierTexteAttenteAsync(db, conversation.Id, ct);
 
         if (raisonAttente is null)
         {
@@ -151,14 +161,35 @@ public class TraitementLot
             if (string.IsNullOrWhiteSpace(reponse))
                 raisonAttente = "réponse impossible";
             else if (reponse.Contains("[RESPONSABLE]", StringComparison.OrdinalIgnoreCase))
-                raisonAttente = "demande de responsable"; // tout le texte du LLM est jeté
+            {
+                raisonAttente = "demande de responsable";
+                texteAttente = ExtraireMessageAttente(reponse); // le texte qui suit le marqueur, ou null s'il est vide
+            }
             else
                 texteReponse = reponse;
         }
 
         var messagerie = scope.ServiceProvider.GetRequiredService<IMessagerie>();
-        await RepondreAsync(messagerie, db, conversation, lot, raisonAttente, texteReponse, ct);
+        await RepondreAsync(messagerie, db, conversation, lot, raisonAttente, texteReponse, texteAttente, ct);
     }
+
+    // Retire le marqueur [RESPONSABLE] de la réponse du LLM : le texte restant (nettoyé, 300 caractères au plus)
+    // est le message d'attente. Retourne null s'il est vide.
+    private static string? ExtraireMessageAttente(string reponse)
+    {
+        var texte = Regex.Replace(reponse, @"\[RESPONSABLE\]", " ", RegexOptions.IgnoreCase);
+        texte = Regex.Replace(texte, @"\s+", " ").Trim();
+        if (texte.Length > MaxCaracteresAttente) texte = texte[..MaxCaracteresAttente].TrimEnd();
+        return texte.Length == 0 ? null : texte;
+    }
+
+    // Texte du dernier message d'attente envoyé dans la conversation, ou null s'il n'y en a pas encore.
+    private static Task<string?> DernierTexteAttenteAsync(AppDbContext db, int conversationId, CancellationToken ct) =>
+        db.Messages
+            .Where(m => m.ConversationId == conversationId && m.EstMessageAttente)
+            .OrderByDescending(m => m.DateMessage)
+            .Select(m => m.Texte)
+            .FirstOrDefaultAsync(ct);
 
     // Préparation du lot : transcription des vocaux, lecture des images, puis historique pour le LLM.
     // Retourne l'historique envoyé au LLM, du plus ancien au plus récent, jusqu'au dernier message du lot inclus.
@@ -315,7 +346,7 @@ public class TraitementLot
     // Envoi de la réponse (ou du message d'attente), enregistrement du message sortant, marquage du lot, notification.
     private async Task RepondreAsync(
         IMessagerie messagerie, AppDbContext db, Conversation conversation, List<Message> lot,
-        string? raisonAttente, string? texteReponse, CancellationToken ct)
+        string? raisonAttente, string? texteReponse, string? texteAttente, CancellationToken ct)
     {
         var commerce = conversation.Commerce;
         var maintenant = DateTime.UtcNow;
@@ -359,9 +390,10 @@ public class TraitementLot
         var dejaPrevenu = delai > 0 && dernierAttente is not null && (maintenant - dernierAttente.Value).TotalSeconds < delai;
         if (!dejaPrevenu)
         {
-            var texteAttente = _config["Escalade:MessageAttente"];
             if (string.IsNullOrWhiteSpace(texteAttente))
-                texteAttente = "Merci pour votre message. Le responsable de la boutique vous écrira très bientôt.";
+                texteAttente = _config["Escalade:MessageAttente"];
+            if (string.IsNullOrWhiteSpace(texteAttente))
+                texteAttente = MessageAttenteParDefaut;
 
             var idEnvoi = await messagerie.EnvoyerTexteAsync(commerce, conversation.NumeroClient, texteAttente, ct);
             db.Messages.Add(new Message

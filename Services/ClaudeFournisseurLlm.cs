@@ -11,7 +11,7 @@ public class ClaudeFournisseurLlm : IFournisseurLlm
 {
     private const string VersionApi = "2023-06-01";
     private const string MessageRepli =
-        "Désolé, je n'arrive pas à répondre à votre message pour le moment. Le commerçant vous répondra dès que possible.";
+        "Désolé, je n'arrive pas à répondre pour le moment. Le commerçant vous écrira bientôt. / Sorry, I can't reply right now. The shop owner will write to you soon.";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
