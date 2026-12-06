@@ -38,11 +38,11 @@
     <div class="app-barre">
         <nav class="offcanvas-md offcanvas-start app-tiroir" tabindex="-1" id="menuApp" aria-label="Menu principal">
             <div class="offcanvas-header d-md-none">
-                <partial name="_Logo" />
-                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#menuApp" aria-label="Fermer le menu"></button>
+                <span class="sur-fonce"><partial name="_Logo" /></span>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#menuApp" aria-label="Fermer le menu"></button>
             </div>
             <div class="offcanvas-body app-barre-corps">
-                <a asp-controller="Home" asp-action="Index" class="app-logo"><partial name="_Logo" /></a>
+                <a asp-controller="Home" asp-action="Index" class="app-logo sur-fonce"><partial name="_Logo" /></a>
 
                 <ul class="app-nav">
                     @foreach (var (cible, libelle, icone) in liens)

@@ -58,8 +58,8 @@
 .vitrine .logo, .app .logo { display: inline-flex; align-items: center; gap: 0.5rem; }
 .vitrine .logo-texte, .app .logo-texte { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; color: var(--texte); }
 .vitrine .logo-24, .app .logo-24 { color: var(--vert); }
-.vitrine .sur-fonce { --logo-centre: #F7F1E6; }
-.vitrine .sur-fonce .logo-texte { color: #F7F1E6; }
+.vitrine .sur-fonce, .app .sur-fonce { --logo-centre: #F7F1E6; }
+.vitrine .sur-fonce .logo-texte, .app .sur-fonce .logo-texte { color: #F7F1E6; }
 
 /* ----- En-tête ----- */
 .vitrine .vitrine-entete { background: #fff; border-bottom: 1px solid #E3E8E5; }

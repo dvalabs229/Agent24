@@ -5,6 +5,7 @@
 .app {
   --barre-largeur: 220px;
   --trait: #E3E8E5;
+  --barre-fond: var(--noir); /* fond de la barre latérale */
 
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--texte);
@@ -33,7 +34,7 @@
 }
 
 /* ----- Barre latérale (tiroir sur mobile) ----- */
-.app .app-tiroir { --bs-offcanvas-width: 260px; }
+.app .app-tiroir { --bs-offcanvas-width: 260px; --bs-offcanvas-bg: var(--barre-fond); --bs-offcanvas-color: #fff; }
 .app .app-tiroir .app-barre-corps {
   display: flex;
   flex-direction: column;
@@ -56,28 +57,28 @@
   gap: 0.75rem;
   padding: 0.7rem 0.75rem;
   border-radius: 8px;
-  color: var(--texte);
+  color: #C9D1CC;
   font-size: 1rem;
   font-weight: 500;
   text-decoration: none;
 }
 .app .app-lien svg { flex-shrink: 0; }
-.app .app-lien:hover { background: var(--gris-fond); }
-.app .app-lien.actif { background: var(--couleur-principale-pale); color: var(--vert); }
+.app .app-lien:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.app .app-lien.actif { background: rgba(31, 122, 80, 0.3); color: #7BD3A8; }
 
 /* ----- Bas de la barre : commerce, e-mail, déconnexion ----- */
-.app .app-bas { margin-top: auto; padding-top: 1.5rem; border-top: 1px solid var(--trait); }
-.app .app-commerce { font-weight: 700; font-size: 0.95rem; overflow-wrap: anywhere; }
-.app .app-email { color: var(--texte-doux); font-size: 0.85rem; overflow-wrap: anywhere; margin-bottom: 0.5rem; }
+.app .app-bas { margin-top: auto; padding-top: 1.5rem; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.app .app-commerce { color: #fff; font-weight: 700; font-size: 0.95rem; overflow-wrap: anywhere; }
+.app .app-email { color: #8C9892; font-size: 0.85rem; overflow-wrap: anywhere; margin-bottom: 0.5rem; }
 .app .app-deconnexion {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--vert);
+  color: #7BD3A8;
   font-size: 0.9rem;
   font-weight: 500;
 }
-.app .app-deconnexion:hover { color: var(--vert-fonce); text-decoration: underline; }
+.app .app-deconnexion:hover { color: #fff; text-decoration: underline; }
 
 /* Rond avec les initiales (mode compact) */
 .app .app-initiales {
@@ -85,13 +86,13 @@
   height: 40px;
   border: 0;
   border-radius: 50%;
-  background: var(--gris-photo);
-  color: var(--texte);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
   font-size: 0.85rem;
   font-weight: 600;
 }
-.app .app-initiales:hover { background: var(--trait); }
-.app .app-menu-compte { min-width: 14rem; padding: 1rem; border-color: var(--trait); }
+.app .app-initiales:hover { background: rgba(255, 255, 255, 0.24); }
+.app .app-menu-compte { min-width: 14rem; padding: 1rem; background: var(--barre-fond); border-color: rgba(255, 255, 255, 0.15); }
 
 /* ----- Contenu : centré, 960px maximum ----- */
 .app .app-contenu { min-height: 100vh; }
@@ -108,8 +109,7 @@
     width: var(--barre-largeur);
     display: flex;
     flex-direction: column;
-    background: #fff;
-    border-right: 1px solid var(--trait);
+    background: var(--barre-fond);
   }
   .app .app-tiroir { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   .app .app-logo { display: inline-block; }
