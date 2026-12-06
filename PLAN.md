@@ -1,7 +1,7 @@
 # Plan de développement : 24Agent (version allégée)
 
 Principe : simple, léger, livrer vite. Cocher chaque étape une fois terminée.
-v1 = un seul commerçant, sans comptes utilisateurs.
+La v1 (phases A et B) était pour un seul commerçant ; la refonte ci-dessous ajoute les comptes.
 
 ## Phase A : l'agent qui répond
 - [x] 0. Dépôt + Codespace 2 cœurs + projet MVC + wuzapi + /health
@@ -19,6 +19,14 @@ v1 = un seul commerçant, sans comptes utilisateurs.
        produits, tarifs, horaires, ton, consignes)
 - [ ] 8. Liste des conversations, détail, bouton Auto / Humain, envoi manuel
 
+## Refonte de l'espace connecté (étapes 1 à 10)
+- [x] Vitrine publique, connexion et inscription
+- [x] Accueil, Mon WhatsApp, Paramètres, Conversations (liste et fil)
+- [x] Message d'attente automatique et conversation « À traiter »
+- [x] Pause de l'agent et quota de messages gratuits (`Quota:MessagesGratuits`, `Escalade:*`)
+- [x] Temps réel SignalR (client `wwwroot/lib/signalr/signalr.min.js` à télécharger, voir README)
+- [x] Finition et relecture
+
 ## Décisions prises
 - Un seul projet ASP.NET Core MVC (.NET 10), dossiers + interfaces.
 - EF Core + SQLite.
@@ -29,7 +37,7 @@ v1 = un seul commerçant, sans comptes utilisateurs.
 - Dev : GitHub Codespaces 2 cœurs, ports privés, numéro WhatsApp de test,
   secrets via les secrets Codespaces.
 - Passage à l'humain : bouton Auto / Humain (étape 8).
-- Pas d'authentification tant que l'application reste sur des ports privés.
+- Comptes (Identity) : chaque compte est lié à un commerce, toute lecture ou écriture est filtrée sur ce commerce.
 
 ## Après la v1 (seulement si besoin)
 - Comptes (Identity) et plusieurs commerçants

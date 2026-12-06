@@ -1,17 +1,50 @@
 # 24Agent (code : Agent24)
 
 Agent commercial conversationnel sur WhatsApp pour commerçants.
-ASP.NET Core MVC (.NET 10) + EF Core/SQLite + wuzapi + Claude Haiku 5.5.
+ASP.NET Core MVC (.NET 10) + EF Core/SQLite + Identity + wuzapi + Claude Haiku 5.5 + SignalR.
 
 ## Démarrer dans un Codespace
 
-1. Crée le secret Codespaces `WUZAPI_ADMIN_TOKEN` (chaîne aléatoire longue)
-   avant de créer le Codespace, ou saisis-le quand il est demandé.
-2. Lance wuzapi :
-   `docker compose -f wuzapi/docker-compose.yml up -d`
-3. Lance l'application : `dotnet run`
-4. Ouvre le port 5119 : `/` (accueil) et `/health` (doit afficher `{"statut":"ok"}`).
-5. wuzapi tourne sur le port 8080.
+1. Crée les secrets Codespaces `WUZAPI_ADMIN_TOKEN`, `WUZAPI_HMAC_KEY` (chaînes aléatoires longues)
+   et `ANTHROPIC_API_KEY` avant de créer le Codespace, ou saisis-les quand ils sont demandés.
+2. Télécharge le client SignalR (une seule fois, le fichier est versionné ensuite) :
+   `mkdir -p wwwroot/lib/signalr && curl -L -o wwwroot/lib/signalr/signalr.min.js https://cdn.jsdelivr.net/npm/@microsoft/signalr@10.0.0/dist/browser/signalr.min.js`
+   (si la version 10.0.0 n'existe pas, utilise `8.0.7`).
+3. Lance wuzapi : `docker compose -f wuzapi/docker-compose.yml up -d`
+4. Lance l'application : `dotnet run` (les migrations s'appliquent au démarrage).
+5. Ouvre le port 5119 : `/` (vitrine) et `/health` (doit afficher `{"statut":"ok"}`).
+6. wuzapi tourne sur le port 8080.
 
 L'application appelle wuzapi sur `http://localhost:8080`.
 wuzapi appelle l'application (webhook) sur `http://host.docker.internal:5119`.
+
+## Espace connecté
+
+Chaque compte est lié à un commerce ; toutes les données sont filtrées sur ce commerce.
+
+- **Accueil** : étapes de démarrage, chiffres du jour, quota, graphique des 24 dernières heures, activité récente.
+- **Conversations** : liste et fil de discussion, recherche, envoi manuel, mode Auto / Humain par conversation.
+- **Mon WhatsApp** : connexion par QR code, pause et reprise de l'agent, déconnexion.
+- **Paramètres** : nom du commerce et fiche utilisée par l'agent.
+
+## Message d'attente et « À traiter »
+
+Quand l'agent ne peut pas répondre (demande de responsable, information absente de la fiche, agent en pause,
+quota atteint), la conversation passe en « À traiter » et le client reçoit un message d'attente.
+Il n'en reçoit pas un second avant `Escalade:DelaiMinimumSecondes`. Le commerçant reprend la main
+ou laisse l'agent continuer depuis le fil de discussion.
+
+## Configuration (appsettings.json)
+
+- `Quota:MessagesGratuits` : nombre de réponses de l'agent offertes (seules les réponses de l'agent comptent).
+- `Escalade:MessageAttente` : texte du message d'attente.
+- `Escalade:DelaiMinimumSecondes` : délai minimum entre deux messages d'attente dans une conversation (0 = aucun délai).
+- `Contact:Email` : adresse d'aide affichée dans l'espace connecté.
+
+## Temps réel (SignalR)
+
+Le serveur envoie un petit événement au groupe du commerce (hub `/hubs/conversations`) ; le navigateur recharge
+alors la partie concernée (HTML rendu par Razor) : Accueil, Conversations et Mon WhatsApp se mettent à jour
+sans recharger la page. Le fichier `wwwroot/lib/signalr/signalr.min.js` doit être présent (voir l'étape 2 ci-dessus).
+En production, le serveur web ou le proxy doit laisser passer les WebSockets ; sinon SignalR utilise de lui-même
+une méthode plus lente.

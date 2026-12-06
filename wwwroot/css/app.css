@@ -26,7 +26,13 @@
   border-bottom: 1px solid var(--trait);
 }
 .app .app-burger {
-  padding: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -0.5rem;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--texte);
@@ -71,7 +77,7 @@
 .app .app-commerce { color: #fff; font-weight: 700; font-size: 0.95rem; overflow-wrap: anywhere; }
 .app .app-email { color: #8C9892; font-size: 0.85rem; overflow-wrap: anywhere; margin-bottom: 0.5rem; }
 .app .app-deconnexion {
-  padding: 0;
+  padding: 0.6rem 0;
   border: 0;
   background: none;
   color: #7BD3A8;
@@ -356,7 +362,7 @@
 
 /* Fil de discussion */
 .app .conv-entete { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem 1rem; padding: 1rem 1.5rem; background: #fff; border-bottom: 1px solid var(--trait); }
-.app .conv-retour { display: inline-flex; color: var(--texte); }
+.app .conv-retour { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -0.75rem; color: var(--texte); }
 .app .conv-identite { flex: 1 1 8rem; min-width: 0; }
 .app .conv-entete-nom { font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .app .conv-entete-numero { color: var(--texte-doux); font-size: 0.9rem; }
@@ -391,6 +397,11 @@
 @media (min-width: 768px) {
   .app .conv-etat { flex: 0 1 auto; }
   .app .conv-msg { max-width: 70%; }
+}
+
+/* 16 px minimum sur téléphone : sinon iOS zoome la page quand on touche la zone de saisie. */
+@media (max-width: 575.98px) {
+  .app .conv-saisie-texte { font-size: 16px; }
 }
 
 /* ==========================================================================
