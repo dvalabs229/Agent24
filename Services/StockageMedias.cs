@@ -32,6 +32,13 @@ public class StockageMedias
         return relatif;
     }
 
+    // Le fichier existe-t-il (et le chemin reste-t-il dans le dossier des médias) ?
+    public bool Existe(string? cheminRelatif)
+    {
+        var complet = Resoudre(cheminRelatif);
+        return complet is not null && File.Exists(complet);
+    }
+
     // Flux du fichier, ou null s'il n'existe pas ou si le chemin sort du dossier des médias.
     public Stream? Ouvrir(string? cheminRelatif)
     {

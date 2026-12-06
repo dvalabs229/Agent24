@@ -382,6 +382,17 @@
 .app .conv-msg-agent .conv-bulle { background: #DCEFE4; }
 .app .conv-msg-commercant .conv-bulle { background: var(--vert); color: #fff; }
 
+/* Médias reçus : vocal, image, sticker, pièce jointe non prise en charge */
+.app .conv-bulle-media { padding: 0.5rem 0.6rem; white-space: normal; }
+.app .conv-media-ligne { display: flex; align-items: center; gap: 0.6rem; }
+.app .conv-audio { width: 240px; max-width: 100%; height: 40px; }
+.app .conv-duree { flex-shrink: 0; color: var(--texte-doux); font-size: 0.85rem; }
+.app .conv-transcription { margin-top: 0.35rem; padding: 0 0.25rem; color: var(--texte-doux); font-size: 0.85rem; white-space: pre-wrap; }
+.app .conv-image { display: block; max-width: min(240px, 100%); height: auto; border-radius: 10px; }
+.app .conv-legende { margin-top: 0.4rem; padding: 0 0.25rem; white-space: pre-wrap; }
+.app .conv-sticker { display: block; width: 120px; max-width: 100%; height: auto; }
+.app .conv-indispo { padding: 0 0.25rem; color: var(--texte-doux); font-style: italic; }
+
 .app .conv-alerte { padding: 0.5rem 1.5rem; font-size: 0.9rem; border-top: 1px solid var(--trait); }
 .app .conv-alerte-ok { background: #EAF5EF; }
 .app .conv-alerte-erreur { background: #FCEBEB; color: #A12626; }

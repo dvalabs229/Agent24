@@ -17,11 +17,13 @@ public class ConversationsController : Controller
     private readonly ConvertisseurHeure _heure;
     private readonly NotificateurConversations _notificateur;
     private readonly ILogger<ConversationsController> _log;
+    private readonly StockageMedias _stockage;
 
     public ConversationsController(
         AppDbContext db, IMessagerie messagerie, ICommerceCourant commerceCourant, ConvertisseurHeure heure,
-        NotificateurConversations notificateur, ILogger<ConversationsController> log)
+        NotificateurConversations notificateur, ILogger<ConversationsController> log, StockageMedias stockage)
     {
+        _stockage = stockage;
         _notificateur = notificateur;
         _db = db;
         _messagerie = messagerie;
@@ -56,6 +58,42 @@ public class ConversationsController : Controller
         var vm = await ChargerDetailAsync(id, ct, avecListe: false);
         if (vm is null) return NotFound();
         return PartialView("_FilMessages", vm.Messages);
+    }
+
+    // Types de fichiers servis tels quels ; tout le reste part en application/octet-stream.
+    private static readonly HashSet<string> MimesConnus = new()
+    {
+        "audio/ogg", "audio/mpeg", "audio/mp4", "image/jpeg", "image/png", "image/webp"
+    };
+
+    // Fichier d'un message (vocal, image, sticker). Le navigateur ne donne jamais de chemin, seulement l'id du message :
+    // il doit appartenir à une conversation du commerce courant, sinon 404.
+    [HttpGet]
+    public async Task<IActionResult> Media(int id, CancellationToken ct)
+    {
+        var commerceId = await _commerceCourant.ObtenirCommerceIdAsync(ct);
+
+        var media = await _db.Messages
+            .Where(m => m.Id == id && m.Conversation.CommerceId == commerceId && m.MediaChemin != null)
+            .Select(m => new { m.MediaChemin, m.MediaMime })
+            .FirstOrDefaultAsync(ct);
+        if (media is null) return NotFound();
+
+        var flux = _stockage.Ouvrir(media.MediaChemin);
+        if (flux is null) return NotFound();
+
+        var mime = media.MediaMime is not null && MimesConnus.Contains(media.MediaMime)
+            ? media.MediaMime
+            : "application/octet-stream";
+
+        // Réglés dans l'action : ils remplacent le « no-store » appliqué à toutes les pages (le fichier d'un message ne change jamais,
+        // et le fil est rechargé souvent par le temps réel).
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        Response.Headers.CacheControl = "private, max-age=3600";
+        Response.Headers.Remove("Pragma");
+
+        // Les plages d'octets permettent d'avancer dans un vocal.
+        return File(flux, mime, enableRangeProcessing: true);
     }
 
     // Le mode voulu vient du formulaire (et non une simple bascule) : un double clic ou une page
@@ -163,7 +201,7 @@ public class ConversationsController : Controller
                 c.DateDernierMessage,
                 Dernier = c.Messages
                     .OrderByDescending(m => m.Id)
-                    .Select(m => new { m.Texte, m.Sens, m.EnvoyeParCommercant })
+                    .Select(m => new { m.Texte, m.Sens, m.EnvoyeParCommercant, m.TypeContenu })
                     .FirstOrDefault()
             })
             .ToListAsync(ct);
@@ -172,7 +210,7 @@ public class ConversationsController : Controller
 
         return lignes.Select(l =>
         {
-            var apercu = Apercu(l.Dernier?.Texte);
+            var apercu = ApercuMessage(l.Dernier?.TypeContenu ?? TypeContenu.Texte, l.Dernier?.Texte);
             var prefixe = l.Dernier is null || apercu == "" || l.Dernier.Sens != SensMessage.Sortant
                 ? ""
                 : l.Dernier.EnvoyeParCommercant ? "Vous : " : "Agent : ";
@@ -226,7 +264,7 @@ public class ConversationsController : Controller
                 c.AttenteResponsable,
                 Messages = c.Messages
                     .OrderBy(m => m.Id)
-                    .Select(m => new { m.Texte, m.DateMessage, m.Sens, m.EnvoyeParCommercant })
+                    .Select(m => new { m.Id, m.Texte, m.DateMessage, m.Sens, m.EnvoyeParCommercant, m.TypeContenu, m.MediaChemin, m.DureeSecondes, m.Traite })
                     .ToList()
             })
             .FirstOrDefaultAsync(ct);
@@ -246,7 +284,12 @@ public class ConversationsController : Controller
             AttenteResponsable = conversation.AttenteResponsable,
             Messages = conversation.Messages.Select(m => new MessageConversationViewModel
             {
+                Id = m.Id,
                 Texte = m.Texte,
+                TypeContenu = m.TypeContenu,
+                DureeSecondes = m.DureeSecondes,
+                AMedia = m.MediaChemin is not null && _stockage.Existe(m.MediaChemin),
+                Traite = m.Traite,
                 DateMessage = m.DateMessage,
                 Sortant = m.Sens == SensMessage.Sortant,
                 Auteur = m.Sens == SensMessage.Entrant ? AuteurMessage.Client
@@ -317,6 +360,24 @@ public class ConversationsController : Controller
             return "Client sans nom";
 
         return arobase > 0 ? numeroClient[..arobase] : numeroClient;
+    }
+
+    // Aperçu d'un message : un média est annoncé (« Message vocal », « Image »...), suivi de son texte s'il y en a un
+    // (légende ou transcription). Le texte de remplacement d'une pièce jointe non prise en charge n'est jamais affiché.
+    private static string ApercuMessage(TypeContenu type, string? texte)
+    {
+        var libelle = type switch
+        {
+            TypeContenu.Vocal => "Message vocal",
+            TypeContenu.Image => "Image",
+            TypeContenu.Sticker => "Sticker",
+            TypeContenu.NonSupporte => "Pièce jointe non prise en charge",
+            _ => ""
+        };
+
+        if (libelle == "") return Apercu(texte);
+        if (type == TypeContenu.NonSupporte || string.IsNullOrWhiteSpace(texte)) return libelle;
+        return Apercu(libelle + " : " + texte);
     }
 
     // Aperçu sur une seule ligne, limité à 60 caractères.

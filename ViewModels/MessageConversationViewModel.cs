@@ -1,3 +1,5 @@
+using Agent24.Models;
+
 namespace Agent24.ViewModels;
 
 public enum AuteurMessage
@@ -10,7 +12,18 @@ public enum AuteurMessage
 // Une bulle du fil de discussion.
 public class MessageConversationViewModel
 {
+    // Identifiant du message : sert à demander son fichier (Conversations/Media/{id}).
+    public int Id { get; set; }
     public string Texte { get; set; } = "";
+
+    public TypeContenu TypeContenu { get; set; }
+    public int? DureeSecondes { get; set; }
+
+    // true = le message a un fichier, et ce fichier est présent sur le disque.
+    public bool AMedia { get; set; }
+
+    // Le message a été pris en charge par l'agent (sert à « Transcription indisponible » pour un vocal).
+    public bool Traite { get; set; }
     public DateTime DateMessage { get; set; }
 
     // true = envoyé par l'agent ou le commerçant (bulle à droite), false = envoyé par le client (bulle à gauche).
