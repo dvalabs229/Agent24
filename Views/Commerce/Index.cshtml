@@ -1,63 +1,40 @@
 @model ConfigurationCommerceViewModel
 @{
-    ViewData["Title"] = "Configuration";
+    ViewData["Title"] = "Paramètres";
 }
 
-<div class="mb-4">
-    <h1 class="h3 mb-1">Configuration de l'agent</h1>
-    <p class="text-muted mb-0">Tout ce que l'agent sait de votre commerce.</p>
+<div>
+    <h1 class="app-titre">Paramètres</h1>
+    <p class="app-sous-titre">L’agent répond uniquement à partir de ces informations. S’il ne sait pas, il prévient le client que vous reviendrez vers lui.</p>
 </div>
 
 @if (TempData["Confirmation"] is string confirmation)
 {
-    <div class="alert alert-success alert-dismissible fade show carte-etroite" role="alert">
-        @confirmation
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
-    </div>
+    <div class="app-bandeau app-bandeau-ok" role="status">@confirmation</div>
 }
 
-@if (!ViewData.ModelState.IsValid)
-{
-    <div class="alert alert-danger alert-dismissible fade show carte-etroite" role="alert">
-        Le formulaire contient des erreurs : corrigez les champs indiqués puis enregistrez à nouveau.
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+<form asp-action="Index" method="post" class="param-formulaire">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <div class="param-champ">
+        <label asp-for="Nom" class="form-label"></label>
+        <input asp-for="Nom" class="form-control" />
+        <span asp-validation-for="Nom" class="text-danger"></span>
     </div>
-}
 
-<div class="card carte-etroite">
-    <div class="card-body p-3 p-md-4">
-        <form asp-action="Index" method="post">
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-
-            <div class="mb-3">
-                <label asp-for="Nom" class="form-label fw-semibold"></label>
-                <input asp-for="Nom" class="form-control" />
-                <span asp-validation-for="Nom" class="text-danger"></span>
-            </div>
-
-            <div class="mb-4">
-                <label asp-for="FicheCommerce" class="form-label fw-semibold"></label>
-                <textarea asp-for="FicheCommerce" class="form-control" rows="15"></textarea>
-                <div class="form-text">
-                    La fiche est tout ce que l'agent sait de votre commerce. Indiquez-y :
-                    <ul class="mb-1">
-                        <li>vos produits et leurs tarifs ;</li>
-                        <li>vos horaires d'ouverture ;</li>
-                        <li>le ton souhaité (chaleureux, formel, tutoiement ou vouvoiement…) ;</li>
-                        <li>vos consignes : ce que l'agent doit faire ou éviter.</li>
-                    </ul>
-                    Ce qui n'est pas écrit ici, l'agent ne l'inventera pas : il dira que vous reviendrez vers le client.
-                    Maximum 6 000 caractères.
-                </div>
-                <span asp-validation-for="FicheCommerce" class="text-danger"></span>
-            </div>
-
-            <div class="d-grid d-sm-block">
-                <button type="submit" class="btn btn-success px-4">Enregistrer</button>
-            </div>
-        </form>
+    <div class="param-champ">
+        <label asp-for="FicheCommerce" class="form-label"></label>
+        <textarea asp-for="FicheCommerce" class="form-control" rows="14"
+                  placeholder="Exemple : Nous sommes une épicerie de quartier. Nous vendons du riz parfumé (25 kg à 18 000 F), de l’huile végétale (5 L à 6 500 F)… Nous sommes ouverts tous les jours de 8 h à 19 h. Nous livrons à Cotonou."></textarea>
+        <div class="param-aide">Rédigez comme pour répondre à un client. Aucun format n’est imposé.</div>
+        <span asp-validation-for="FicheCommerce" class="text-danger"></span>
     </div>
-</div>
+
+    <div class="param-pied">
+        <button type="submit" class="btn btn-success px-4">Enregistrer</button>
+        <span class="param-aide">L’agent utilise ces informations dès l’enregistrement.</span>
+    </div>
+</form>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

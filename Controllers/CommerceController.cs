@@ -45,7 +45,7 @@ public class CommerceController : Controller
         await _db.SaveChangesAsync(ct);
 
         // Post/Redirect/Get : un rafraîchissement de la page ne renvoie pas le formulaire.
-        TempData["Confirmation"] = "La configuration a été enregistrée. L'agent l'utilisera dès le prochain message client.";
+        TempData["Confirmation"] = "Modifications enregistrées. L’agent utilise ces informations dès maintenant.";
         return RedirectToAction(nameof(Index));
     }
 

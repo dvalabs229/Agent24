@@ -304,6 +304,22 @@
 }
 
 /* ==========================================================================
+   Paramètres
+   ========================================================================== */
+.app .app-bandeau-ok { border-color: #A9D1BC; background: #EAF5EF; color: var(--texte); }
+.app .param-formulaire { max-width: 720px; margin-top: 2.5rem; }
+.app .param-champ { margin-bottom: 1.75rem; }
+.app .param-formulaire .form-label { margin-bottom: 0.5rem; font-weight: 600; color: var(--texte); }
+.app .param-formulaire .form-control { padding: 0.65rem 0.9rem; border-color: #C9D1CC; border-radius: 8px; color: var(--texte); }
+.app .param-formulaire .form-control:focus { border-color: var(--vert); box-shadow: 0 0 0 0.2rem rgba(31, 122, 80, 0.15); }
+.app .param-formulaire textarea.form-control { resize: vertical; }
+.app .param-formulaire .form-control::placeholder { color: #8C9892; }
+.app .param-aide { color: var(--texte-doux); font-size: 0.9rem; }
+.app .param-champ .param-aide { margin-top: 0.5rem; }
+.app .param-formulaire .text-danger { display: block; margin-top: 0.4rem; font-size: 0.9rem; }
+.app .param-pied { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--trait); }
+
+/* ==========================================================================
    Animations : légères, et désactivées si le système demande moins de mouvement
    ========================================================================== */
 @keyframes app-apparition {
