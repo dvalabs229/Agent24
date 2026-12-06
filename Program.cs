@@ -76,6 +76,10 @@ builder.Services.AddSingleton<ConvertisseurHeure>();
 // File en mémoire des messages à traiter + service d'arrière-plan qui la lit.
 builder.Services.AddSingleton<FileMessages>();
 
+// Traitement par lot : le planificateur regroupe les rafales, TraitementLot traite un lot (section "Rafales" de appsettings.json).
+builder.Services.AddSingleton<TraitementLot>();
+builder.Services.AddSingleton<PlanificateurRafales>();
+
 // Fichiers reçus des clients (vocaux, images, stickers) : section "Medias" de appsettings.json.
 builder.Services.AddSingleton<StockageMedias>();
 
