@@ -35,3 +35,44 @@ document.addEventListener("click", function (e) {
     observateur.observe(element);
   });
 })();
+
+// Bouton d'envoi avec attribut data-chargement : affiche un spinner et bloque le double clic pendant l'envoi.
+(function () {
+  document.querySelectorAll("button[data-chargement]").forEach(function (bouton) {
+    var formulaire = bouton.form;
+    if (!formulaire) return;
+
+    // Zone lue par les lecteurs d'écran (créée à l'avance pour être annoncée)
+    var statut = document.createElement("span");
+    statut.className = "visually-hidden";
+    statut.setAttribute("role", "status");
+    bouton.insertAdjacentElement("afterend", statut);
+
+    var contenuInitial = bouton.innerHTML;
+
+    formulaire.addEventListener("submit", function (e) {
+      // On attend la fin de la validation : si elle a bloqué l'envoi, on ne fait rien.
+      setTimeout(function () {
+        if (e.defaultPrevented || bouton.disabled) return;
+        var spinner = document.createElement("span");
+        spinner.className = "spinner-border spinner-border-sm me-2";
+        spinner.setAttribute("aria-hidden", "true");
+        bouton.textContent = "";
+        bouton.appendChild(spinner);
+        bouton.appendChild(document.createTextNode(bouton.dataset.chargement));
+        bouton.setAttribute("aria-busy", "true");
+        bouton.disabled = true;
+        statut.textContent = bouton.dataset.chargement;
+      }, 0);
+    });
+
+    // Retour arrière du navigateur : on remet le bouton à son état normal.
+    window.addEventListener("pageshow", function (ev) {
+      if (!ev.persisted) return;
+      bouton.innerHTML = contenuInitial;
+      bouton.disabled = false;
+      bouton.removeAttribute("aria-busy");
+      statut.textContent = "";
+    });
+  });
+})();

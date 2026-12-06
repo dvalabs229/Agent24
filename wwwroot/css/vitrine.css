@@ -297,3 +297,16 @@
   }
   .vitrine .vitrine-entete .nav-link, .vitrine .pied-liens a, .vitrine .btn-afficher { transition: color 0.2s, border-color 0.2s; }
 }
+
+/* ==========================================================================
+   Retour visuel des boutons (clic, envoi en cours)
+   ========================================================================== */
+.vitrine .btn-auth:disabled { opacity: 0.85; cursor: progress; }
+.vitrine .btn-auth .spinner-border { vertical-align: -0.125em; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .vitrine .btn-auth:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(15, 20, 25, 0.12); }
+  /* Appui : le bouton s'enfonce légèrement */
+  .vitrine .btn-vert:active, .vitrine .btn-contour:active, .vitrine .btn-blanc:active,
+  .vitrine .btn-auth:active:not(:disabled) { transform: scale(0.97); box-shadow: none; }
+}
