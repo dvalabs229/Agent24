@@ -140,15 +140,32 @@ else
         <div class="wa-ligne">
             <div class="wa-libelle">Déconnexion</div>
             <div class="wa-corps"><div class="wa-desc">L’agent cesse de répondre. Vous pouvez reconnecter votre numéro à tout moment.</div></div>
-            <form asp-action="Deconnecter" method="post" class="wa-action"
-                  onsubmit="return confirm('Déconnecter votre numéro ? L’agent cessera de répondre à vos clients.');">
-                <button type="submit" class="btn btn-outline-success">Déconnecter mon numéro</button>
+            <form asp-action="Deconnecter" method="post" id="formDeconnexion" class="wa-action">
+                <button type="button" class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#modalDeconnexion">Déconnecter mon numéro</button>
             </form>
         </div>
     </div>
 }
 
 @section Scripts {
+    @if (Model.Lie && Model.Erreur is null)
+    {
+        @* Confirmation de déconnexion : le bouton valide le formulaire formDeconnexion *@
+        <div class="modal fade" id="modalDeconnexion" tabindex="-1" aria-labelledby="titreDeconnexion" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-body">
+                        <h2 class="modal-title" id="titreDeconnexion">Déconnecter votre numéro ?</h2>
+                        <p class="wa-desc mb-0">L’agent cessera de répondre à vos clients. Vous pourrez reconnecter votre numéro à tout moment.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-success" data-bs-dismiss="modal">Annuler</button>
+                        <button type="submit" form="formDeconnexion" class="btn btn-success">Déconnecter</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
     @* L'écran QR se recharge seul (?qr=1 est conservé) jusqu'à ce que le numéro soit lié. *@
     @if (Model.AfficherQr && Model.Erreur is null)
     {
