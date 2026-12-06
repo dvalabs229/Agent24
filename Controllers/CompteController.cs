@@ -14,10 +14,6 @@ namespace Agent24.Controllers;
 [AllowAnonymous]
 public class CompteController : Controller
 {
-    // Fiche de départ d'un nouveau commerce : le commerçant la complète dans la page Configuration.
-    private const string FicheModele =
-        "Produits, prix et horaires : à compléter par le commerçant. Ton : poli et chaleureux, réponses courtes.";
-
     private readonly UserManager<ApplicationUser> _utilisateurs;
     private readonly SignInManager<ApplicationUser> _connexion;
     private readonly AppDbContext _db;
@@ -62,7 +58,7 @@ public class CompteController : Controller
 
         if (commerce is null)
         {
-            commerce = new Commerce { Nom = vm.NomCommerce.Trim(), FicheCommerce = FicheModele };
+            commerce = new Commerce { Nom = vm.NomCommerce.Trim(), FicheCommerce = "" };
             _db.Commerces.Add(commerce);
             await _db.SaveChangesAsync(); // pour obtenir l'Id du commerce
 

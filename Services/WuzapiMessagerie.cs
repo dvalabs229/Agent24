@@ -26,7 +26,7 @@ public class WuzapiMessagerie : IMessagerie
         var rep = await EnvoyerAsync(commerce, HttpMethod.Get, "/session/status", null, ct);
         rep.EnsureSuccessStatusCode();
         var donnees = await LireAsync<DonneesStatut>(rep, ct);
-        return new StatutWhatsApp(donnees?.Connected ?? false, donnees?.LoggedIn ?? false);
+        return new StatutWhatsApp(donnees?.Connected ?? false, donnees?.LoggedIn ?? false, ExtraireNumero(donnees));
     }
 
     public async Task ConnecterAsync(Commerce commerce, CancellationToken ct = default)
@@ -154,6 +154,26 @@ public class WuzapiMessagerie : IMessagerie
         return texte.Length <= 200 ? texte : texte[..200] + "…";
     }
 
+    // Numéro lu dans le champ jid (ex. 22901020304:12@s.whatsapp.net) : chiffres avant « : » ou « @ ».
+    // Lecture tolérante : casse du nom ignorée, null si le champ est absent ou vide.
+    private static string? ExtraireNumero(DonneesStatut? donnees)
+    {
+        if (donnees?.Autres is null) return null;
+
+        foreach (var (nom, valeur) in donnees.Autres)
+        {
+            if (!nom.Equals("jid", StringComparison.OrdinalIgnoreCase) || valeur.ValueKind != JsonValueKind.String) continue;
+
+            var jid = valeur.GetString() ?? "";
+            var fin = jid.IndexOfAny(new[] { ':', '@' });
+            if (fin >= 0) jid = jid[..fin];
+
+            var chiffres = new string(jid.Where(char.IsDigit).ToArray());
+            return chiffres.Length > 0 ? chiffres : null;
+        }
+        return null;
+    }
+
     private static async Task<T?> LireAsync<T>(HttpResponseMessage rep, CancellationToken ct)
     {
         var enveloppe = await rep.Content.ReadFromJsonAsync<Enveloppe<T>>(Json, ct);
@@ -171,6 +191,10 @@ internal class DonneesStatut
 {
     public bool Connected { get; set; }
     public bool LoggedIn { get; set; }
+
+    // Les autres champs de la réponse (dont jid), lus ensuite sans tenir compte de la casse.
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, JsonElement>? Autres { get; set; }
 }
 
 internal class DonneesQr

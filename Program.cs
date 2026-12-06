@@ -62,6 +62,9 @@ builder.Services.ConfigureApplicationCookie(o =>
 
 builder.Services.AddScoped<IServiceMessages, ServiceMessages>();
 
+// Quota de messages gratuits (section "Quota" de appsettings.json).
+builder.Services.AddScoped<ServiceQuota>();
+
 // Commerce de l'utilisateur connecté : à utiliser dans les contrôleurs uniquement (jamais en arrière-plan).
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICommerceCourant, CommerceCourant>();

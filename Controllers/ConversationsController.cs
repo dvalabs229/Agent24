@@ -108,7 +108,8 @@ public class ConversationsController : Controller
                     Sens = SensMessage.Sortant,
                     Texte = texte,
                     DateMessage = maintenant,
-                    Traite = true
+                    Traite = true,
+                    EnvoyeParCommercant = true
                 });
                 conversation.DateDernierMessage = maintenant;
                 conversation.Mode = ModeConversation.Humain; // le commerçant prend la main

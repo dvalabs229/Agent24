@@ -2,8 +2,11 @@ using Agent24.Models;
 
 namespace Agent24.Services;
 
-/// <summary>Connecte = session démarrée côté wuzapi. Lie = numéro WhatsApp lié (QR scanné).</summary>
-public record StatutWhatsApp(bool Connecte, bool Lie);
+/// <summary>
+/// Connecte = session démarrée côté wuzapi. Lie = numéro WhatsApp lié (QR scanné).
+/// Numero = chiffres du numéro lié, ou null s'il est inconnu.
+/// </summary>
+public record StatutWhatsApp(bool Connecte, bool Lie, string? Numero = null);
 
 /// <summary>
 /// Toutes les méthodes agissent sur la session wuzapi du commerce passé en paramètre

@@ -17,6 +17,9 @@ public class Commerce
     public string? NomSessionWuzapi { get; set; }
     public string? TokenWuzapi { get; set; }
 
+    // true = le commerçant a mis l'agent en pause (il ne répond plus).
+    public bool AgentEnPause { get; set; }
+
     public List<Conversation> Conversations { get; set; } = new();
 
     // À appeler à la création d'un commerce, une fois qu'il a son Id (donc après un premier SaveChanges),

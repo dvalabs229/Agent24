@@ -17,4 +17,10 @@ public class Message
 
     public bool Traite { get; set; } = false;
     public int NombreEssais { get; set; } = 0;
+
+    // true = message envoyé à la main par le commerçant ; false = message du client ou réponse de l'agent.
+    public bool EnvoyeParCommercant { get; set; }
+
+    // true = message d'attente automatique envoyé quand l'agent passe la main au commerçant.
+    public bool EstMessageAttente { get; set; }
 }

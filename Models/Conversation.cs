@@ -15,6 +15,9 @@ public class Conversation
     public string? NomClient { get; set; }
 
     public ModeConversation Mode { get; set; } = ModeConversation.Auto;
+    // true = le client attend une réponse du responsable (le commerçant).
+    public bool AttenteResponsable { get; set; }
+
     public DateTime DateDernierMessage { get; set; } = DateTime.UtcNow;
 
     public List<Message> Messages { get; set; } = new();
