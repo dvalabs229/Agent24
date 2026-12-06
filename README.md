@@ -6,7 +6,9 @@ ASP.NET Core MVC (.NET 10) + EF Core/SQLite + Identity + wuzapi + Claude Haiku 5
 ## Démarrer dans un Codespace
 
 1. Crée les secrets Codespaces `WUZAPI_ADMIN_TOKEN`, `WUZAPI_HMAC_KEY` (chaînes aléatoires longues)
-   et `ANTHROPIC_API_KEY` avant de créer le Codespace, ou saisis-les quand ils sont demandés.
+   `ANTHROPIC_API_KEY` et `TRANSCRIPTION_API_KEY` (clé du fournisseur de transcription des vocaux, Groq par défaut)
+   avant de créer le Codespace, ou saisis-les quand ils sont demandés. En développement avec le fournisseur Nvidia
+   (`Llm:Fournisseur`), ajoute aussi `NVIDIA_API_KEY`.
 2. Télécharge le client SignalR (une seule fois, le fichier est versionné ensuite) :
    `mkdir -p wwwroot/lib/signalr && curl -L -o wwwroot/lib/signalr/signalr.min.js https://cdn.jsdelivr.net/npm/@microsoft/signalr@10.0.0/dist/browser/signalr.min.js`
    (si la version 10.0.0 n'existe pas, utilise `8.0.7`).
@@ -34,12 +36,27 @@ quota atteint), la conversation passe en « À traiter » et le client reçoit u
 Il n'en reçoit pas un second avant `Escalade:DelaiMinimumSecondes`. Le commerçant reprend la main
 ou laisse l'agent continuer depuis le fil de discussion.
 
+## Conversation : vocaux, images, lots, rythme humain
+
+- **Lots** : les messages d'une même rafale sont regroupés (`Rafales`) ; l'agent fait un seul appel au LLM et une seule réponse par lot.
+- **Vocaux** : transcrits par une API compatible OpenAI (`Transcription`, secret `TRANSCRIPTION_API_KEY`) ; un vocal trop long n'est pas écouté.
+- **Images et stickers** : transmis au LLM (4 au maximum par appel) ; dans l'historique, seule la mention est gardée.
+- **Rythme humain** (`Humain`) : messages marqués lus, « en train d'écrire », réponse en une à trois bulles.
+- **Langue** : l'agent répond dans la langue du client ; le message d'attente est bilingue (`Escalade:MessageAttente`).
+- **Fichiers reçus** : stockés dans `App_Data/medias` (hors Git). Ce dossier est à sauvegarder avec la base `agent24.db` :
+  sans lui, les vocaux et images déjà reçus ne s'affichent plus.
+
 ## Configuration (appsettings.json)
 
 - `Quota:MessagesGratuits` : nombre de réponses de l'agent offertes (seules les réponses de l'agent comptent).
 - `Escalade:MessageAttente` : texte du message d'attente.
 - `Escalade:DelaiMinimumSecondes` : délai minimum entre deux messages d'attente dans une conversation (0 = aucun délai).
 - `Contact:Email` : adresse d'aide affichée dans l'espace connecté.
+- `Rafales` : `FenetreSecondes` (silence attendu avant de traiter), `AttenteMaximaleSecondes` (attente maximale depuis le premier message du lot), `AppelsLlmSimultanes`.
+- `Transcription` : `BaseUrl`, `Modele`, `DureeMaxSecondes` (vocal plus long : non écouté), `DelaiSecondes`.
+- `Medias` : `Dossier` (App_Data/medias), `TailleMaxOctets` (fichier plus gros : non enregistré).
+- `Humain` : `DelaiMinimumSecondes`, `MillisecondesParCaractere`, `DelaiMaximumSecondes` (temps de frappe par bulle), `NombreMaxBulles`.
+- `Llm` : `Fournisseur`, `Modele`, `MaxTokens`, `NombreMessagesHistorique`, `NvidiaModele`.
 
 ## Temps réel (SignalR)
 

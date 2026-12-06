@@ -63,7 +63,7 @@ public class ConversationsController : Controller
     // Types de fichiers servis tels quels ; tout le reste part en application/octet-stream.
     private static readonly HashSet<string> MimesConnus = new()
     {
-        "audio/ogg", "audio/mpeg", "audio/mp4", "image/jpeg", "image/png", "image/webp"
+        "audio/ogg", "audio/mpeg", "audio/mp4", "image/jpeg", "image/png", "image/webp", "image/gif"
     };
 
     // Fichier d'un message (vocal, image, sticker). Le navigateur ne donne jamais de chemin, seulement l'id du message :
@@ -79,7 +79,7 @@ public class ConversationsController : Controller
             .FirstOrDefaultAsync(ct);
         if (media is null) return NotFound();
 
-        var flux = _stockage.Ouvrir(media.MediaChemin);
+        var flux = _stockage.Ouvrir(commerceId, media.MediaChemin);
         if (flux is null) return NotFound();
 
         var mime = media.MediaMime is not null && MimesConnus.Contains(media.MediaMime)

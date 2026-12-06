@@ -39,13 +39,18 @@ public class StockageMedias
         return complet is not null && File.Exists(complet);
     }
 
-    // Flux du fichier, ou null s'il n'existe pas ou si le chemin sort du dossier des médias.
-    public Stream? Ouvrir(string? cheminRelatif)
+    // Flux du fichier, ou null s'il n'existe pas, s'il n'appartient pas au commerce (le chemin commence par « {commerceId}/ »)
+    // ou si le chemin sort du dossier des médias. Une erreur de lecture donne aussi null : son message contiendrait le chemin complet.
+    public Stream? Ouvrir(int commerceId, string? cheminRelatif)
     {
+        if (cheminRelatif is null || !cheminRelatif.StartsWith($"{commerceId}/", StringComparison.Ordinal)) return null;
+
         var complet = Resoudre(cheminRelatif);
-        return complet is not null && File.Exists(complet)
-            ? new FileStream(complet, FileMode.Open, FileAccess.Read, FileShare.Read)
-            : null;
+        if (complet is null || !File.Exists(complet)) return null;
+
+        try { return new FileStream(complet, FileMode.Open, FileAccess.Read, FileShare.Read); }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
     }
 
     // Supprime le fichier (par exemple quand le message se révèle être un doublon). Ne lance jamais d'exception.

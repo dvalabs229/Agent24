@@ -151,10 +151,19 @@ public class WebhookController : Controller
 
         // 5. Enregistrement unique. On ne passe pas RequestAborted : même si wuzapi raccroche,
         // on termine l'enregistrement plutôt que de perdre le message.
-        var enregistre = await _messages.EnregistrerEntrantAsync(
-            commerceId.Value, msg.Chat!, msg.NomClient, msg.IdMessage, contenu.Texte, msg.DateMessage ?? DateTime.UtcNow,
-            numeroTelephone: msg.NumeroTelephone,
-            typeContenu: contenu.Type, mediaChemin: contenu.Chemin, mediaMime: contenu.Mime, dureeSecondes: contenu.Duree);
+        Message? enregistre;
+        try
+        {
+            enregistre = await _messages.EnregistrerEntrantAsync(
+                commerceId.Value, msg.Chat!, msg.NomClient, msg.IdMessage, contenu.Texte, msg.DateMessage ?? DateTime.UtcNow,
+                numeroTelephone: msg.NumeroTelephone,
+                typeContenu: contenu.Type, mediaChemin: contenu.Chemin, mediaMime: contenu.Mime, dureeSecondes: contenu.Duree);
+        }
+        catch
+        {
+            _stockage.Supprimer(contenu.Chemin); // message non enregistré : le fichier resterait orphelin
+            throw;
+        }
 
         if (enregistre is null)
         {
@@ -441,7 +450,8 @@ public class WebhookController : Controller
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Le message reste enregistré : on répond 200 plutôt que de le perdre.
-            _log.LogError(ex, "Média {Type} ({Id}) non enregistré : écriture impossible dans le dossier des médias", type, msg.IdMessage);
+            // Pas l'exception elle-même : son message contient le chemin complet du fichier.
+            _log.LogError("Média {Type} ({Id}) non enregistré : écriture impossible dans le dossier des médias ({Erreur})", type, msg.IdMessage, ex.GetType().Name);
             return new ContenuPret(TypeContenu.NonSupporte, TexteFichierIllisible);
         }
     }

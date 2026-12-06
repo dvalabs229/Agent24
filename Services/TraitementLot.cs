@@ -154,24 +154,26 @@ public class TraitementLot
             var historique = await PreparerLotAsync(scope, db, conversation, lot, ct);
             var prompt = ConstructeurPrompt.Construire(commerce);
 
-            // Pour surveiller le coût : on journalise des tailles, jamais le contenu des messages ni des images.
-            var images = historique.SelectMany(m => m.Images ?? Array.Empty<ImageLlm>()).ToList();
-            _log.LogInformation(
-                "Appel LLM pour un lot de {Nombre} message(s) : prompt de {CaracteresPrompt} caractères, {NombreMessages} message(s) envoyé(s) ({CaracteresMessages} caractères), {NombreImages} image(s) ({OctetsImages} octet(s))",
-                lot.Count, prompt.Length, historique.Count, historique.Sum(m => m.Texte.Length),
-                images.Count, images.Sum(i => (long)i.DonneesBase64.Length / 4 * 3));
-
             var llm = scope.ServiceProvider.GetRequiredService<IFournisseurLlm>();
             string reponse;
+            var chrono = new Stopwatch();
             await _appelsLlm.WaitAsync(ct);
             try
             {
+                chrono.Start();
                 reponse = await llm.RepondreAsync(prompt, historique, ct);
             }
             finally
             {
                 _appelsLlm.Release();
             }
+
+            // Une ligne par appel, pour surveiller le coût : des tailles et une durée, jamais le contenu des messages ni des images.
+            var images = historique.SelectMany(m => m.Images ?? Array.Empty<ImageLlm>()).ToList();
+            _log.LogInformation(
+                "Appel LLM pour un lot de {Nombre} message(s) : prompt de {CaracteresPrompt} caractères, {NombreMessages} message(s) envoyé(s) ({CaracteresMessages} caractères), {NombreImages} image(s) ({OctetsImages} octet(s)), réponse de {CaracteresReponse} caractères, {Millisecondes} ms",
+                lot.Count, prompt.Length, historique.Count, historique.Sum(m => m.Texte.Length),
+                images.Count, images.Sum(i => (long)i.DonneesBase64.Length / 4 * 3), reponse?.Length ?? 0, chrono.ElapsedMilliseconds);
 
             if (string.IsNullOrWhiteSpace(reponse))
                 raisonAttente = "réponse impossible";
@@ -219,7 +221,7 @@ public class TraitementLot
             var transcripteur = scope.ServiceProvider.GetRequiredService<ITranscripteur>();
             foreach (var vocal in aTranscrire)
             {
-                var texte = await TranscrireVocalAsync(transcripteur, vocal, ct);
+                var texte = await TranscrireVocalAsync(transcripteur, vocal, conversation.CommerceId, ct);
                 if (texte is null || !ContientDuTexte(texte)) continue; // inaudible : Texte reste vide
 
                 vocal.Texte = texte;
@@ -229,13 +231,13 @@ public class TraitementLot
             }
         }
 
-        var images = await ChargerImagesAsync(lot, ct);
+        var images = await ChargerImagesAsync(lot, conversation.CommerceId, ct);
         return await ChargerHistoriqueAsync(db, conversation.Id, lot.Max(m => m.Id), images, ct);
     }
 
     // Lit les images et stickers du lot (jamais ceux de l'historique). Les plus récents d'abord : au-delà de
     // MaxImagesParAppel images transmises, les autres sont seulement citées dans le texte.
-    private async Task<ImagesLot> ChargerImagesAsync(List<Message> lot, CancellationToken ct)
+    private async Task<ImagesLot> ChargerImagesAsync(List<Message> lot, int commerceId, CancellationToken ct)
     {
         var resultat = new ImagesLot(new(), new(), new());
 
@@ -247,7 +249,7 @@ public class TraitementLot
                 continue;
             }
 
-            var image = await LireImageAsync(m, ct);
+            var image = await LireImageAsync(m, commerceId, ct);
             if (image is null) resultat.Illisibles.Add(m.Id);
             else resultat.Envoyees[m.Id] = image;
         }
@@ -257,7 +259,7 @@ public class TraitementLot
 
     // Lit et encode une image. Retourne null si elle est inutilisable (format refusé, fichier introuvable ou trop gros) :
     // elle est alors citée comme « illisible », sans faire échouer le lot. Journal : jamais le contenu ni le chemin.
-    private async Task<ImageLlm?> LireImageAsync(Message m, CancellationToken ct)
+    private async Task<ImageLlm?> LireImageAsync(Message m, int commerceId, CancellationToken ct)
     {
         var mime = (m.MediaMime ?? "").Split(';')[0].Trim().ToLowerInvariant();
         if (!FormatsImage.Contains(mime))
@@ -269,7 +271,7 @@ public class TraitementLot
         string donnees;
         try
         {
-            using var flux = _medias.Ouvrir(m.MediaChemin);
+            using var flux = _medias.Ouvrir(commerceId, m.MediaChemin);
             if (flux is null)
             {
                 _log.LogWarning("Image {Id} : fichier introuvable, citée comme illisible", m.Id);
@@ -309,10 +311,10 @@ public class TraitementLot
     // Transcrit un vocal : un second essai immédiat si l'appel échoue. Retourne null si le vocal reste intranscriptible
     // (fichier introuvable ou deux échecs) : il est alors traité comme inaudible, sans faire échouer le lot.
     // Journal : durée, taille, temps d'appel. Jamais le texte ni le contenu.
-    private async Task<string?> TranscrireVocalAsync(ITranscripteur transcripteur, Message vocal, CancellationToken ct)
+    private async Task<string?> TranscrireVocalAsync(ITranscripteur transcripteur, Message vocal, int commerceId, CancellationToken ct)
     {
         byte[] audio;
-        using (var flux = _medias.Ouvrir(vocal.MediaChemin))
+        using (var flux = _medias.Ouvrir(commerceId, vocal.MediaChemin))
         {
             if (flux is null)
             {
