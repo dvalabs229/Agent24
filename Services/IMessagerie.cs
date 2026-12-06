@@ -41,6 +41,15 @@ public interface IMessagerie
     /// </summary>
     Task<string?> EnvoyerTexteAsync(Commerce commerce, string numero, string texte, CancellationToken ct = default);
     /// <summary>
+    /// Marque des messages reçus comme lus (coches bleues chez le client). "chat" est l'identifiant complet du chat.
+    /// Ne lève jamais d'exception : un échec est journalisé en avertissement.
+    /// </summary>
+    Task MarquerLuAsync(Commerce commerce, string chat, IEnumerable<string> idsMessages, CancellationToken ct = default);
+    /// <summary>
+    /// Affiche « en train d'écrire… » chez le client. Ne lève jamais d'exception : un échec est journalisé en avertissement.
+    /// </summary>
+    Task IndiquerEcritureAsync(Commerce commerce, string chat, CancellationToken ct = default);
+    /// <summary>
     /// Télécharge le fichier d'un média reçu (wuzapi : /chat/downloadaudio pour un vocal, /chat/downloadimage pour une image
     /// ou un sticker). Retourne les octets, ou null si wuzapi ne renvoie pas le fichier.
     /// </summary>

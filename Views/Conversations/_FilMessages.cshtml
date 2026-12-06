@@ -1,3 +1,4 @@
+@using System.Text.RegularExpressions
 @model List<MessageConversationViewModel>
 @* Séparateurs de jour et bulles (texte, vocal, image, sticker). Réutilisé tel quel à l'étape 9. *@
 @{
@@ -19,6 +20,27 @@
     // Un message du client qui n'est pas du texte : vocal, image, sticker ou pièce jointe non prise en charge.
     var media = m.Auteur == AuteurMessage.Client && m.TypeContenu != TypeContenu.Texte;
     var urlMedia = Url.Action("Media", "Conversations", new { id = m.Id });
+
+    // Un message de l'agent envoyé en plusieurs bulles (séparées par une ligne vide) : une bulle par partie,
+    // la légende seulement sous la dernière.
+    if (!media && m.Auteur == AuteurMessage.Agent)
+    {
+        var parties = Regex.Split(m.Texte.Trim(), @"(?:\r?\n[ \t]*){2,}").Select(p => p.Trim()).Where(p => p.Length > 0).ToList();
+        if (parties.Count > 1)
+        {
+            for (var i = 0; i < parties.Count; i++)
+            {
+                <div class="conv-msg conv-msg-agent">
+                    <div class="conv-bulle">@parties[i]</div>
+                    @if (i == parties.Count - 1)
+                    {
+                        <div class="conv-meta">@(prefixe + heure)</div>
+                    }
+                </div>
+            }
+            continue;
+        }
+    }
     <div class="conv-msg @("conv-msg-" + m.Auteur.ToString().ToLowerInvariant())">
         @if (!media)
         {

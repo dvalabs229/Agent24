@@ -95,6 +95,40 @@ public class WuzapiMessagerie : IMessagerie
         return string.IsNullOrEmpty(donnees?.Id) ? null : donnees.Id;
     }
 
+    public async Task MarquerLuAsync(Commerce commerce, string chat, IEnumerable<string> idsMessages, CancellationToken ct = default)
+    {
+        var ids = idsMessages.Where(i => !string.IsNullOrWhiteSpace(i)).ToList();
+        if (ids.Count == 0) return;
+
+        // POST /chat/markread. Le nom du champ du chat varie selon la version de wuzapi ("Chat" ou "ChatPhone") :
+        // les deux sont envoyés, wuzapi ignore celui qu'il ne connaît pas.
+        var corps = new Dictionary<string, object> { ["Id"] = ids, ["Chat"] = chat, ["ChatPhone"] = chat };
+        await EnvoyerToleranteAsync(commerce, "/chat/markread", corps, ct);
+    }
+
+    public async Task IndiquerEcritureAsync(Commerce commerce, string chat, CancellationToken ct = default)
+    {
+        // POST /chat/presence : Phone = identifiant complet du chat, State = composing.
+        var corps = new Dictionary<string, object> { ["Phone"] = chat, ["State"] = "composing" };
+        await EnvoyerToleranteAsync(commerce, "/chat/presence", corps, ct);
+    }
+
+    // Appel dont l'échec ne doit jamais gêner la réponse : réponse d'erreur ou exception = avertissement, sans contenu.
+    private async Task EnvoyerToleranteAsync(Commerce commerce, string chemin, object corps, CancellationToken ct)
+    {
+        try
+        {
+            var rep = await EnvoyerAsync(commerce, HttpMethod.Post, chemin, corps, ct);
+            if (!rep.IsSuccessStatusCode)
+                _log.LogWarning("wuzapi {Chemin} a répondu {Code} (commerce {CommerceId}) : {Extrait}",
+                    chemin, (int)rep.StatusCode, commerce.Id, await ExtraitReponseAsync(rep, ct));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.LogWarning("wuzapi {Chemin} impossible (commerce {CommerceId}) : {Erreur}", chemin, commerce.Id, ex.Message);
+        }
+    }
+
     public async Task<byte[]?> TelechargerMediaAsync(Commerce commerce, TypeContenu type, DemandeMedia demande, CancellationToken ct = default)
     {
         // wuzapi n'a pas de route pour les stickers : on les télécharge comme des images.

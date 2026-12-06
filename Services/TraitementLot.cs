@@ -22,6 +22,16 @@ public class TraitementLot
     private const int MaxBase64Image = 5_000_000; // l'API Anthropic refuse une image de plus de 5 Mo
     private static readonly HashSet<string> FormatsImage = new() { "image/jpeg", "image/png", "image/webp", "image/gif" };
 
+    // Ce qui est réellement parti lors d'un envoi en bulles.
+    private class EnvoiBulles
+    {
+        public List<string> Envoyees { get; } = new();
+        public string? IdPremier { get; set; }
+        public DateTime DateEnvoi { get; set; }
+        public bool InterrompuParCommercant { get; set; }
+        public string Texte => string.Join("\n\n", Envoyees);
+    }
+
     // Sort des images d'un lot : celles envoyées au LLM (par id de message), les illisibles, et celles au-delà de la limite.
     private record ImagesLot(Dictionary<int, ImageLlm> Envoyees, HashSet<int> Illisibles, HashSet<int> NonTransmises);
 
@@ -107,6 +117,11 @@ public class TraitementLot
             return;
         }
 
+        // L'agent prend le lot en charge : les messages du client sont marqués comme lus (coches bleues).
+        var messagerie = scope.ServiceProvider.GetRequiredService<IMessagerie>();
+        await messagerie.MarquerLuAsync(commerce, conversation.NumeroClient,
+            lot.Where(m => !string.IsNullOrEmpty(m.IdExterne)).Select(m => m.IdExterne!), ct);
+
         // Raison pour laquelle le client reçoit le message d'attente au lieu d'une réponse de l'agent (null = réponse normale).
         string? raisonAttente = null;
         string? texteReponse = null;
@@ -169,7 +184,6 @@ public class TraitementLot
                 texteReponse = reponse;
         }
 
-        var messagerie = scope.ServiceProvider.GetRequiredService<IMessagerie>();
         await RepondreAsync(messagerie, db, conversation, lot, raisonAttente, texteReponse, texteAttente, ct);
     }
 
@@ -343,43 +357,123 @@ public class TraitementLot
         return "[Message vocal, transcription automatique] " + transcription!.Trim();
     }
 
+    // Découpe un texte en bulles WhatsApp sur les lignes vides. Au-delà de Humain:NombreMaxBulles, le reste
+    // est regroupé (à la ligne) dans la dernière bulle : le texte rejoint par des lignes vides se redécoupe à l'identique.
+    private List<string> DecouperEnBulles(string texte)
+    {
+        var parties = Regex.Split(texte.Trim(), @"(?:\r?\n[ \t]*){2,}")
+            .Select(p => p.Trim()).Where(p => p.Length > 0).ToList();
+
+        var max = Math.Max(1, _config.GetValue("Humain:NombreMaxBulles", 3));
+        if (parties.Count > max)
+        {
+            var reste = string.Join("\n", parties.Skip(max - 1));
+            parties = parties.Take(max - 1).Append(reste).ToList();
+        }
+        return parties;
+    }
+
+    // Temps de « frappe » d'une bulle : proportionnel à sa longueur, entre un minimum et un maximum.
+    private TimeSpan DelaiEcriture(int caracteres)
+    {
+        var minimum = _config.GetValue("Humain:DelaiMinimumSecondes", 3) * 1000;
+        var parCaractere = _config.GetValue("Humain:MillisecondesParCaractere", 45);
+        var maximum = _config.GetValue("Humain:DelaiMaximumSecondes", 10) * 1000;
+        return TimeSpan.FromMilliseconds(Math.Min(Math.Max(minimum, caracteres * parCaractere), maximum));
+    }
+
+    // Envoie le texte en bulles : « en train d'écrire », pause, envoi. Avant chaque bulle, le mode de la conversation est relu
+    // en base : si le commerçant a pris la main (mode Humain), les bulles restantes ne partent pas.
+    // Une erreur avant la première bulle remonte (le lot sera réessayé). Après, elle n'est pas relancée : ce qui est parti
+    // ne doit pas partir deux fois, l'appelant enregistre le texte réellement envoyé.
+    private async Task<EnvoiBulles> EnvoyerEnBullesAsync(
+        IMessagerie messagerie, AppDbContext db, Conversation conversation, string texte, CancellationToken ct)
+    {
+        var commerce = conversation.Commerce;
+        var bulles = DecouperEnBulles(texte);
+        var envoi = new EnvoiBulles();
+
+        foreach (var bulle in bulles)
+        {
+            try
+            {
+                await messagerie.IndiquerEcritureAsync(commerce, conversation.NumeroClient, ct);
+                await Task.Delay(DelaiEcriture(bulle.Length), ct);
+
+                // Lecture directe de la colonne : l'entité suivie par ce contexte ne verrait pas le changement.
+                var mode = await db.Conversations.Where(c => c.Id == conversation.Id).Select(c => c.Mode).FirstAsync(ct);
+                if (mode == ModeConversation.Humain)
+                {
+                    envoi.InterrompuParCommercant = true;
+                    break;
+                }
+
+                var id = await messagerie.EnvoyerTexteAsync(commerce, conversation.NumeroClient, bulle, ct);
+                if (envoi.Envoyees.Count == 0)
+                {
+                    envoi.IdPremier = id;
+                    envoi.DateEnvoi = DateTime.UtcNow;
+                }
+                envoi.Envoyees.Add(bulle);
+            }
+            catch (Exception ex) when (envoi.Envoyees.Count > 0)
+            {
+                _log.LogWarning("Envoi interrompu après {Envoyees} bulle(s) sur {Total} (conversation {ConversationId}) : {Erreur}",
+                    envoi.Envoyees.Count, bulles.Count, conversation.Id, ex.Message);
+                break;
+            }
+        }
+
+        if (envoi.InterrompuParCommercant)
+            _log.LogInformation("Conversation {ConversationId} : le commerçant a pris la main, {Envoyees} bulle(s) sur {Total} envoyée(s)",
+                conversation.Id, envoi.Envoyees.Count, bulles.Count);
+
+        return envoi;
+    }
+
     // Envoi de la réponse (ou du message d'attente), enregistrement du message sortant, marquage du lot, notification.
     private async Task RepondreAsync(
         IMessagerie messagerie, AppDbContext db, Conversation conversation, List<Message> lot,
         string? raisonAttente, string? texteReponse, string? texteAttente, CancellationToken ct)
     {
         var commerce = conversation.Commerce;
-        var maintenant = DateTime.UtcNow;
+
+        // Si des bulles sont parties, l'enregistrement doit aboutir même si l'application s'arrête.
+        var ctSauvegarde = ct;
 
         if (texteReponse is not null)
         {
-            var idEnvoi = await messagerie.EnvoyerTexteAsync(commerce, conversation.NumeroClient, texteReponse, ct);
+            var envoi = await EnvoyerEnBullesAsync(messagerie, db, conversation, texteReponse, ct);
+            if (envoi.Envoyees.Count > 0) ctSauvegarde = CancellationToken.None;
 
-            // Le message sortant, la conversation et tout le lot sont enregistrés ensemble.
-            db.Messages.Add(new Message
+            // Une réponse = un seul message en base, avec le texte réellement envoyé ; le lot est marqué traité avec lui.
+            if (envoi.Envoyees.Count > 0)
             {
-                ConversationId = conversation.Id,
-                IdExterne = idEnvoi,
-                Sens = SensMessage.Sortant,
-                Texte = texteReponse,
-                DateMessage = maintenant,
-                Traite = true,
-                EnvoyeParCommercant = false,
-                EstMessageAttente = false
-            });
-            conversation.DateDernierMessage = maintenant;
+                db.Messages.Add(new Message
+                {
+                    ConversationId = conversation.Id,
+                    IdExterne = envoi.IdPremier,
+                    Sens = SensMessage.Sortant,
+                    Texte = envoi.Texte,
+                    DateMessage = envoi.DateEnvoi,
+                    Traite = true,
+                    EnvoyeParCommercant = false,
+                    EstMessageAttente = false
+                });
+                conversation.DateDernierMessage = envoi.DateEnvoi;
+            }
             MarquerTraites(lot);
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(ctSauvegarde);
 
-            _log.LogInformation("Lot de {Nombre} message(s) traité : réponse envoyée (conversation {ConversationId})", lot.Count, conversation.Id);
+            _log.LogInformation("Lot de {Nombre} message(s) traité : {Suite} (conversation {ConversationId})", lot.Count,
+                envoi.Envoyees.Count > 0 ? $"réponse envoyée en {envoi.Envoyees.Count} bulle(s)" : "aucune bulle envoyée, le commerçant a pris la main",
+                conversation.Id);
             await _notificateur.ConversationMiseAJourAsync(commerce.Id, conversation.Id);
             return;
         }
 
         // Chemin « attente » : la conversation devient « À traiter », et le client reçoit le message d'attente
         // sauf s'il en a déjà reçu un depuis moins de DelaiMinimumSecondes (WhatsApp n'aime pas les textes répétés).
-        conversation.AttenteResponsable = true;
-
         var delai = _config.GetValue("Escalade:DelaiMinimumSecondes", 60);
         var dernierAttente = await db.Messages
             .Where(m => m.ConversationId == conversation.Id && m.EstMessageAttente)
@@ -387,7 +481,8 @@ public class TraitementLot
             .Select(m => (DateTime?)m.DateMessage)
             .FirstOrDefaultAsync(ct);
 
-        var dejaPrevenu = delai > 0 && dernierAttente is not null && (maintenant - dernierAttente.Value).TotalSeconds < delai;
+        var dejaPrevenu = delai > 0 && dernierAttente is not null && (DateTime.UtcNow - dernierAttente.Value).TotalSeconds < delai;
+        var interrompu = false;
         if (!dejaPrevenu)
         {
             if (string.IsNullOrWhiteSpace(texteAttente))
@@ -395,26 +490,36 @@ public class TraitementLot
             if (string.IsNullOrWhiteSpace(texteAttente))
                 texteAttente = MessageAttenteParDefaut;
 
-            var idEnvoi = await messagerie.EnvoyerTexteAsync(commerce, conversation.NumeroClient, texteAttente, ct);
-            db.Messages.Add(new Message
+            var envoi = await EnvoyerEnBullesAsync(messagerie, db, conversation, texteAttente, ct);
+            interrompu = envoi.InterrompuParCommercant;
+            if (envoi.Envoyees.Count > 0)
             {
-                ConversationId = conversation.Id,
-                IdExterne = idEnvoi,
-                Sens = SensMessage.Sortant,
-                Texte = texteAttente,
-                DateMessage = maintenant,
-                Traite = true,
-                EnvoyeParCommercant = false,
-                EstMessageAttente = true
-            });
-            conversation.DateDernierMessage = maintenant;
+                ctSauvegarde = CancellationToken.None;
+                db.Messages.Add(new Message
+                {
+                    ConversationId = conversation.Id,
+                    IdExterne = envoi.IdPremier,
+                    Sens = SensMessage.Sortant,
+                    Texte = envoi.Texte,
+                    DateMessage = envoi.DateEnvoi,
+                    Traite = true,
+                    EnvoyeParCommercant = false,
+                    EstMessageAttente = true
+                });
+                conversation.DateDernierMessage = envoi.DateEnvoi;
+            }
         }
 
+        // « À traiter », sauf si le commerçant a pris la main pendant l'envoi (il a déjà pris la conversation en charge).
+        if (!interrompu) conversation.AttenteResponsable = true;
+
         MarquerTraites(lot);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ctSauvegarde);
 
         _log.LogInformation("Lot de {Nombre} message(s) traité : {Raison}, {Suite} (conversation {ConversationId})",
-            lot.Count, raisonAttente, dejaPrevenu ? "message d'attente déjà envoyé récemment" : "message d'attente envoyé", conversation.Id);
+            lot.Count, raisonAttente,
+            dejaPrevenu ? "message d'attente déjà envoyé récemment" : interrompu ? "envoi interrompu, le commerçant a pris la main" : "message d'attente envoyé",
+            conversation.Id);
 
         // La conversation est passée « À traiter » (et le message d'attente a pu partir).
         await _notificateur.ConversationMiseAJourAsync(commerce.Id, conversation.Id);
