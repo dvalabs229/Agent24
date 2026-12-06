@@ -17,8 +17,6 @@ public class VitrineController : Controller
         return View();
     }
 
-    public IActionResult APropos() => View();
-
     public IActionResult EnConstruction() => View();
 
     // Appelée par UseStatusCodePagesWithReExecute : 404 = page introuvable, autres codes = erreur générique.

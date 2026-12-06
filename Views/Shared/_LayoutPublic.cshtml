@@ -21,7 +21,7 @@
                             <a class="nav-link @(page == "accueil" ? "actif" : "")" aria-current="@(page == "accueil" ? "page" : null)" asp-controller="Vitrine" asp-action="Accueil">Accueil</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link @(page == "apropos" ? "actif" : "")" aria-current="@(page == "apropos" ? "page" : null)" asp-controller="Vitrine" asp-action="APropos">À propos</a>
+                            <a class="nav-link" asp-controller="Vitrine" asp-action="Accueil" asp-fragment="comment-ca-marche">Comment ça marche</a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link @(page == "tarifs" ? "actif" : "")" aria-current="@(page == "tarifs" ? "page" : null)" asp-controller="Vitrine" asp-action="EnConstruction">Tarifs</a>
@@ -53,7 +53,7 @@
                     <h2 class="pied-titre">NAVIGATION</h2>
                     <ul class="pied-liens">
                         <li><a asp-controller="Vitrine" asp-action="Accueil">Accueil</a></li>
-                        <li><a asp-controller="Vitrine" asp-action="APropos">À propos</a></li>
+                        <li><a asp-controller="Vitrine" asp-action="Accueil" asp-fragment="comment-ca-marche">Comment ça marche</a></li>
                         <li><a asp-controller="Vitrine" asp-action="EnConstruction">Tarifs</a></li>
                     </ul>
                 </div>
