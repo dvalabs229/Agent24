@@ -2,6 +2,18 @@ namespace Agent24.Services;
 
 public static class Texte
 {
+    // Initiales des deux premiers mots : "Boutique Aïcha" -> "BA". Vide si le texte n'a aucune lettre.
+    public static string Initiales(string? texte)
+    {
+        var lettres = (texte ?? "")
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Select(mot => mot.FirstOrDefault(char.IsLetterOrDigit))
+            .Where(c => c != default)
+            .Take(2)
+            .Select(char.ToUpperInvariant);
+        return new string(lettres.ToArray());
+    }
+
     // 22901020304 -> "+229 01 02 03 04 05" ; autre indicatif -> "+" suivi des chiffres.
     public static string FormaterNumero(string? numero)
     {

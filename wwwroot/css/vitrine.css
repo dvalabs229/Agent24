@@ -2,7 +2,8 @@
    24Agent : pages publiques (vitrine). Tout est écrit sous .vitrine
    pour ne pas toucher au tableau de bord.
    ========================================================================== */
-.vitrine {
+/* Variables partagées avec l'espace connecté (app.css) */
+:root {
   --vert: #1F7A50;
   --vert-fonce: #17603E;
   --noir: #0F1419;
@@ -11,7 +12,9 @@
   --texte: #1B2420;
   --texte-doux: #5B6660;
   --hero: #2B3A33;
+}
 
+.vitrine {
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--texte);
   background: #fff;
@@ -52,9 +55,9 @@
 .vitrine .btn-grand { padding: 0.85rem 1.75rem; font-size: 1.05rem; }
 
 /* ----- Logo ----- */
-.vitrine .logo { display: inline-flex; align-items: center; gap: 0.5rem; }
-.vitrine .logo-texte { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; color: var(--texte); }
-.vitrine .logo-24 { color: var(--vert); }
+.vitrine .logo, .app .logo { display: inline-flex; align-items: center; gap: 0.5rem; }
+.vitrine .logo-texte, .app .logo-texte { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; color: var(--texte); }
+.vitrine .logo-24, .app .logo-24 { color: var(--vert); }
 .vitrine .sur-fonce { --logo-centre: #F7F1E6; }
 .vitrine .sur-fonce .logo-texte { color: #F7F1E6; }
 
