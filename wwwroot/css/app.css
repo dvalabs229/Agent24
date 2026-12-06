@@ -9,7 +9,7 @@
 
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--texte);
-  background: #fff;
+  background: var(--gris-fond); /* fond du contenu ; les cartes restent blanches */
 }
 .app.app-compact { --barre-largeur: 80px; }
 
