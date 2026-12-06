@@ -1,95 +1,104 @@
 @model DetailConversationViewModel
 @{
-    ViewData["Title"] = "Conversation";
+    ViewData["Title"] = "Conversations";
+    ViewData["MenuCompact"] = true;
     var humain = Model.Mode == ModeConversation.Humain;
 }
 
-<div class="d-flex flex-wrap gap-2 mb-3">
-    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">&larr; Retour aux conversations</a>
-    <a asp-action="Detail" asp-route-id="@Model.Id" class="btn btn-sm btn-outline-success">Actualiser</a>
-</div>
+<div class="conv-page">
+    @* Sur mobile, seul le fil est affiché. *@
+    <aside class="conv-liste d-none d-md-flex">
+        <partial name="_ListeConversations" model="Model.Liste" />
+    </aside>
 
-@if (TempData["Confirmation"] is string confirmation)
-{
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        @confirmation
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
-    </div>
-}
-
-@* Erreur d'envoi (message ajouté au ModelState sans nom de champ par le contrôleur). *@
-@if (ViewData.ModelState.TryGetValue(string.Empty, out var entreeGlobale) && entreeGlobale.Errors.Count > 0)
-{
-    foreach (var erreur in entreeGlobale.Errors)
-    {
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            @erreur.ErrorMessage
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
-        </div>
-    }
-}
-
-<div class="card">
-    <div class="card-header bg-white d-flex flex-wrap align-items-center gap-2 py-3">
-        <h1 class="h5 mb-0 text-break">@Model.NomAffichage</h1>
-        <span class="badge @(humain ? "bg-warning text-dark" : "bg-success")">@(humain ? "Humain" : "Auto")</span>
-        <form asp-action="ChangerMode" asp-route-id="@Model.Id" method="post" class="ms-auto">
-            @if (Model.Mode == ModeConversation.Auto)
-            {
-                <input type="hidden" name="mode" value="@ModeConversation.Humain" />
-                <button type="submit" class="btn btn-sm btn-outline-warning">Passer en mode Humain</button>
-            }
-            else
-            {
-                <input type="hidden" name="mode" value="@ModeConversation.Auto" />
-                <button type="submit" class="btn btn-sm btn-outline-success">Repasser en mode Auto</button>
-            }
-        </form>
-    </div>
-
-    @if (humain)
-    {
-        <div class="alert alert-warning rounded-0 border-0 border-bottom mb-0 py-2">
-            Mode Humain : l'agent ne répond plus à ce client. C'est à vous de répondre.
-        </div>
-    }
-
-    <div class="card-body">
-        @if (Model.Messages.Count == 0)
-        {
-            <p class="text-muted text-center my-4">Aucun message dans cette conversation.</p>
-        }
-        else
-        {
-            <div class="d-flex flex-column gap-2">
-                @foreach (var m in Model.Messages)
+    <section class="conv-fil d-flex">
+        <header class="conv-entete">
+            <a asp-action="Index" class="conv-retour d-md-none" aria-label="Retour aux conversations">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>
+            </a>
+            <span class="conv-rond" aria-hidden="true">@Model.Initiales</span>
+            <div class="conv-identite">
+                <div class="conv-entete-nom">@Model.NomAffichage</div>
+                @if (Model.Numero != "")
                 {
-                    var heureLocale = Heure.Locale(m.DateMessage);
-                    <div class="d-flex @(m.Sortant ? "justify-content-end" : "justify-content-start")">
-                        <div class="bulle @(m.Sortant ? "bulle-sortante" : "bulle-entrante")">
-                            <div class="bulle-texte text-break">@m.Texte</div>
-                            <div class="bulle-heure">@heureLocale.ToString("HH:mm") · @heureLocale.ToString("dd/MM/yyyy")</div>
-                        </div>
+                    <div class="conv-entete-numero">@Model.Numero</div>
+                }
+            </div>
+
+            @* Qui répond : l'envoi d'un message passe la conversation en mode Humain. *@
+            <div class="conv-etat">
+                @if (Model.AttenteResponsable)
+                {
+                    <span class="conv-etat-texte">Ce client attend une réponse du responsable.</span>
+                    <div class="conv-etat-actions">
+                        <form asp-action="ChangerMode" asp-route-id="@Model.Id" method="post">
+                            <input type="hidden" name="mode" value="@ModeConversation.Humain" />
+                            <button type="submit" class="btn btn-sm btn-success">Prendre la main</button>
+                        </form>
+                        <form asp-action="ChangerMode" asp-route-id="@Model.Id" method="post">
+                            <input type="hidden" name="mode" value="@ModeConversation.Auto" />
+                            <button type="submit" class="btn btn-sm btn-outline-success">Laisser l’agent continuer</button>
+                        </form>
+                    </div>
+                }
+                else if (humain)
+                {
+                    <span class="conv-etat-texte">Vous avez la main sur cette conversation</span>
+                    <div class="conv-etat-actions">
+                        <form asp-action="ChangerMode" asp-route-id="@Model.Id" method="post">
+                            <input type="hidden" name="mode" value="@ModeConversation.Auto" />
+                            <button type="submit" class="btn btn-sm btn-outline-success">Réactiver l’agent</button>
+                        </form>
+                    </div>
+                }
+                else
+                {
+                    <span class="conv-etat-texte">L’agent répond à ce client</span>
+                    <div class="conv-etat-actions">
+                        <form asp-action="ChangerMode" asp-route-id="@Model.Id" method="post">
+                            <input type="hidden" name="mode" value="@ModeConversation.Humain" />
+                            <button type="submit" class="btn btn-sm btn-outline-success">Prendre la main</button>
+                        </form>
                     </div>
                 }
             </div>
+        </header>
+
+        <div class="conv-messages" data-fil-messages>
+            <div class="conv-outils"><a asp-action="Detail" asp-route-id="@Model.Id">Actualiser</a></div>
+            @if (Model.Messages.Count == 0)
+            {
+                <p class="conv-vide">Aucun message dans cette conversation.</p>
+            }
+            else
+            {
+                <partial name="_FilMessages" model="Model.Messages" />
+            }
+        </div>
+
+        @if (TempData["Confirmation"] is string confirmation)
+        {
+            <div class="conv-alerte conv-alerte-ok" role="status">@confirmation</div>
         }
-    </div>
 
-    <div class="card-footer bg-white p-3">
-        <form asp-action="EnvoyerManuel" asp-route-id="@Model.Id" method="post">
-            <div class="mb-2">
-                <label asp-for="Envoi.Texte" class="form-label fw-semibold">Répondre vous-même</label>
-                <textarea asp-for="Envoi.Texte" class="form-control" rows="3"></textarea>
-                <span asp-validation-for="Envoi.Texte" class="text-danger"></span>
-                <div class="form-text">1 000 caractères maximum. Envoyer un message passe la conversation en mode Humain.</div>
-            </div>
+        @* Erreur d'envoi (message ajouté au ModelState sans nom de champ par le contrôleur). *@
+        @if (ViewData.ModelState.TryGetValue(string.Empty, out var entreeGlobale) && entreeGlobale.Errors.Count > 0)
+        {
+            foreach (var erreur in entreeGlobale.Errors)
+            {
+                <div class="conv-alerte conv-alerte-erreur" role="alert">@erreur.ErrorMessage</div>
+            }
+        }
 
-            <div class="d-grid d-sm-flex justify-content-sm-end">
-                <button type="submit" class="btn btn-success px-4">Envoyer</button>
-            </div>
+        <form asp-action="EnvoyerManuel" asp-route-id="@Model.Id" method="post" class="conv-saisie">
+            <textarea asp-for="Envoi.Texte" class="conv-saisie-texte" rows="1" placeholder="Écrire un message"
+                      aria-label="Écrire un message" data-saisie-message></textarea>
+            <button type="submit" class="conv-envoyer" aria-label="Envoyer">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7z" /></svg>
+            </button>
+            <span asp-validation-for="Envoi.Texte" class="conv-saisie-erreur"></span>
         </form>
-    </div>
+    </section>
 </div>
 
 @section Scripts {

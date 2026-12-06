@@ -354,6 +354,47 @@
   .app .conv-liste { flex: 0 0 320px; border-right: 1px solid var(--trait); }
 }
 
+/* Fil de discussion */
+.app .conv-entete { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem 1rem; padding: 1rem 1.5rem; background: #fff; border-bottom: 1px solid var(--trait); }
+.app .conv-retour { display: inline-flex; color: var(--texte); }
+.app .conv-identite { flex: 1 1 8rem; min-width: 0; }
+.app .conv-entete-nom { font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.app .conv-entete-numero { color: var(--texte-doux); font-size: 0.9rem; }
+.app .conv-etat { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem 1rem; flex: 1 1 100%; }
+.app .conv-etat-texte { color: var(--texte-doux); font-size: 0.9rem; }
+.app .conv-etat-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.app .conv-etat-actions form { margin: 0; }
+
+.app .conv-messages { display: flex; flex-direction: column; gap: 0.5rem; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 1rem 1.5rem 1.5rem; }
+.app .conv-outils { text-align: right; font-size: 0.85rem; }
+.app .conv-outils a { color: var(--texte-doux); }
+.app .conv-jour { margin: 0.75rem 0 0.25rem; text-align: center; color: var(--texte-doux); font-size: 0.9rem; }
+.app .conv-msg { display: flex; flex-direction: column; max-width: 85%; }
+.app .conv-bulle { padding: 0.6rem 1rem; border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.app .conv-meta { margin-top: 0.2rem; padding: 0 0.25rem; color: var(--texte-doux); font-size: 0.8rem; }
+.app .conv-msg-client { align-self: flex-start; align-items: flex-start; }
+.app .conv-msg-client .conv-bulle { background: #fff; border: 1px solid var(--trait); }
+.app .conv-msg-agent, .app .conv-msg-commercant { align-self: flex-end; align-items: flex-end; }
+.app .conv-msg-agent .conv-bulle { background: #DCEFE4; }
+.app .conv-msg-commercant .conv-bulle { background: var(--vert); color: #fff; }
+
+.app .conv-alerte { padding: 0.5rem 1.5rem; font-size: 0.9rem; border-top: 1px solid var(--trait); }
+.app .conv-alerte-ok { background: #EAF5EF; }
+.app .conv-alerte-erreur { background: #FCEBEB; color: #A12626; }
+
+.app .conv-saisie { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; padding: 1rem 1.5rem; background: #fff; border-top: 1px solid var(--trait); }
+.app .conv-saisie-texte { flex: 1 1 0; min-width: 0; max-height: 9rem; padding: 0.6rem 1rem; border: 1px solid #C9D1CC; border-radius: 22px; background: #fff; color: var(--texte); line-height: 1.5; resize: none; overflow-y: auto; }
+.app .conv-saisie-texte:focus { outline: 0; border-color: var(--vert); box-shadow: 0 0 0 0.2rem rgba(31, 122, 80, 0.15); }
+.app .conv-envoyer { flex: 0 0 44px; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--vert); color: #fff; }
+.app .conv-envoyer:hover { background: var(--vert-fonce); }
+.app .conv-saisie-erreur { flex: 0 0 100%; color: #A12626; font-size: 0.9rem; }
+.app .conv-saisie-erreur:empty { display: none; }
+
+@media (min-width: 768px) {
+  .app .conv-etat { flex: 0 1 auto; }
+  .app .conv-msg { max-width: 70%; }
+}
+
 /* ==========================================================================
    Animations : légères, et désactivées si le système demande moins de mouvement
    ========================================================================== */

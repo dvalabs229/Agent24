@@ -93,7 +93,7 @@ public class ConversationsController : Controller
                 conversation.AttenteResponsable = false;
                 await _db.SaveChangesAsync(ct);
 
-                TempData["Confirmation"] = "Message envoyé. La conversation est en mode Humain : l'agent ne répond plus.";
+                TempData["Confirmation"] = "Message envoyé. Vous avez la main : l’agent ne répond plus à ce client.";
                 return RedirectToAction(nameof(Detail), new { id });
             }
             catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
@@ -200,28 +200,60 @@ public class ConversationsController : Controller
                 c.NumeroClient,
                 c.NomClient,
                 c.Mode,
+                c.AttenteResponsable,
                 Messages = c.Messages
                     .OrderBy(m => m.Id)
-                    .Select(m => new MessageConversationViewModel
-                    {
-                        Texte = m.Texte,
-                        DateMessage = m.DateMessage,
-                        Sortant = m.Sens == SensMessage.Sortant
-                    })
+                    .Select(m => new { m.Texte, m.DateMessage, m.Sens, m.EnvoyeParCommercant })
                     .ToList()
             })
             .FirstOrDefaultAsync(ct);
 
         if (conversation is null) return null;
 
+        var aujourdhui = _heure.Locale(DateTime.UtcNow).Date;
+        var initiales = Texte.Initiales(conversation.NomClient);
+
         return new DetailConversationViewModel
         {
             Id = conversation.Id,
             NomAffichage = NomAffichage(conversation.NomClient, conversation.NumeroClient),
+            Numero = NumeroAffiche(conversation.NumeroClient),
+            Initiales = initiales == "" ? "#" : initiales,
             Mode = conversation.Mode,
-            Messages = conversation.Messages
+            AttenteResponsable = conversation.AttenteResponsable,
+            Messages = conversation.Messages.Select(m => new MessageConversationViewModel
+            {
+                Texte = m.Texte,
+                DateMessage = m.DateMessage,
+                Sortant = m.Sens == SensMessage.Sortant,
+                Auteur = m.Sens == SensMessage.Entrant ? AuteurMessage.Client
+                    : m.EnvoyeParCommercant ? AuteurMessage.Commercant
+                    : AuteurMessage.Agent,
+                Jour = JourAffiche(m.DateMessage, aujourdhui)
+            }).ToList(),
+            Liste = await ChargerListeAsync(conversation.Id, ct)
         };
     }
+
+    // « Aujourd’hui », « Hier », sinon « jeudi 3 décembre » (l'année s'ajoute si ce n'est pas l'année en cours).
+    private string JourAffiche(DateTime dateUtc, DateTime aujourdhui)
+    {
+        var date = _heure.Locale(dateUtc).Date;
+        var ecart = (aujourdhui - date).Days;
+
+        if (ecart <= 0) return "Aujourd’hui";
+        if (ecart == 1) return "Hier";
+
+        var jour = $"{JoursComplets[(int)date.DayOfWeek]} {date.Day} {Mois[date.Month - 1]}";
+        return date.Year == aujourdhui.Year ? jour : $"{jour} {date.Year}";
+    }
+
+    private static readonly string[] JoursComplets = { "dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi" };
+    private static readonly string[] Mois =
+    {
+        "janvier", "février", "mars", "avril", "mai", "juin",
+        "juillet", "août", "septembre", "octobre", "novembre", "décembre"
+    };
 
     // L'entité (suivie par EF) d'une conversation du commerce courant, ou null.
     private async Task<Conversation?> ObtenirConversationAsync(int id, CancellationToken ct)
@@ -232,6 +264,18 @@ public class ConversationsController : Controller
             .FirstOrDefaultAsync(c => c.Id == id && c.CommerceId == commerceId, ct);
     }
 
+    // Numéro formaté d'un identifiant @s.whatsapp.net ; vide pour tout autre identifiant (@lid : ce n'est pas un numéro).
+    private static string NumeroAffiche(string numeroClient)
+    {
+        const string suffixeNumero = "@s.whatsapp.net";
+        if (!numeroClient.EndsWith(suffixeNumero, StringComparison.OrdinalIgnoreCase)) return "";
+
+        var brut = numeroClient[..^suffixeNumero.Length];
+        var deuxPoints = brut.IndexOf(':'); // suffixe d'appareil éventuel (22901020304:12)
+        if (deuxPoints > 0) brut = brut[..deuxPoints];
+        return Texte.FormaterNumero(brut);
+    }
+
     // Ce que le commerçant voit : le nom du client s'il est connu ; sinon son numéro formaté
     // (identifiant @s.whatsapp.net) ou « Client sans nom » (identifiant @lid, qui n'est pas un numéro).
     // Affichage seulement : NumeroClient reste intact en base.
@@ -239,20 +283,14 @@ public class ConversationsController : Controller
     {
         if (!string.IsNullOrWhiteSpace(nomClient)) return nomClient.Trim();
 
-        const string suffixeNumero = "@s.whatsapp.net";
-        if (numeroClient.EndsWith(suffixeNumero, StringComparison.OrdinalIgnoreCase))
-        {
-            var brut = numeroClient[..^suffixeNumero.Length];
-            var deuxPoints = brut.IndexOf(':'); // suffixe d'appareil éventuel (22901020304:12)
-            if (deuxPoints > 0) brut = brut[..deuxPoints];
-
-            var numero = Texte.FormaterNumero(brut);
-            return numero == "" ? "Client sans nom" : numero;
-        }
-
-        if (numeroClient.EndsWith("@lid", StringComparison.OrdinalIgnoreCase)) return "Client sans nom";
+        var numero = NumeroAffiche(numeroClient);
+        if (numero != "") return numero;
 
         var arobase = numeroClient.IndexOf('@');
+        var suffixe = arobase > 0 ? numeroClient[arobase..] : "";
+        if (suffixe.Equals("@lid", StringComparison.OrdinalIgnoreCase) || suffixe.Equals("@s.whatsapp.net", StringComparison.OrdinalIgnoreCase))
+            return "Client sans nom";
+
         return arobase > 0 ? numeroClient[..arobase] : numeroClient;
     }
 

@@ -1,0 +1,19 @@
+@model List<MessageConversationViewModel>
+@* Séparateurs de jour et bulles. Réutilisé tel quel à l'étape 9. *@
+@{
+    string? jourPrecedent = null;
+}
+@foreach (var m in Model)
+{
+    if (m.Jour != jourPrecedent)
+    {
+        <div class="conv-jour">@m.Jour</div>
+        jourPrecedent = m.Jour;
+    }
+    var heure = Heure.Locale(m.DateMessage).ToString("HH:mm");
+    var prefixe = m.Auteur switch { AuteurMessage.Agent => "Agent · ", AuteurMessage.Commercant => "Vous · ", _ => "" };
+    <div class="conv-msg @("conv-msg-" + m.Auteur.ToString().ToLowerInvariant())">
+        <div class="conv-bulle">@m.Texte</div>
+        <div class="conv-meta">@(prefixe + heure)</div>
+    </div>
+}

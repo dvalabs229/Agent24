@@ -184,41 +184,6 @@ body {
   color: var(--couleur-principale);
 }
 
-/* ----- Bulles de conversation ----- */
-.bulle {
-  max-width: 85%;
-  padding: 0.5rem 0.8rem;
-  border-radius: 1rem;
-}
-
-@media (min-width: 768px) {
-  .bulle {
-    max-width: 70%;
-  }
-}
-
-.bulle-entrante {
-  background-color: #eceff1;
-  border-bottom-left-radius: 0.25rem;
-}
-
-.bulle-sortante {
-  background-color: var(--couleur-principale-pale);
-  border: 1px solid #cde6d9;
-  border-bottom-right-radius: 0.25rem;
-}
-
-.bulle-texte {
-  white-space: pre-wrap;
-}
-
-.bulle-heure {
-  margin-top: 0.15rem;
-  font-size: 0.72rem;
-  text-align: end;
-  color: var(--bs-secondary-color);
-}
-
 /* ----- Mobile (téléphone) : cibles tactiles confortables ----- */
 @media (max-width: 575.98px) {
   .btn {

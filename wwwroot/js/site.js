@@ -95,3 +95,28 @@ document.addEventListener("click", function (e) {
     });
   });
 })();
+
+// Fil de discussion : défilement jusqu'au dernier message.
+(function () {
+  var fil = document.querySelector("[data-fil-messages]");
+  if (fil) fil.scrollTop = fil.scrollHeight;
+})();
+
+// Zone de saisie : le champ grandit avec le texte ; Entrée envoie, Maj+Entrée fait un retour à la ligne.
+(function () {
+  var champ = document.querySelector("[data-saisie-message]");
+  if (!champ) return;
+
+  function ajuster() {
+    champ.style.height = "auto";
+    champ.style.height = (champ.scrollHeight + champ.offsetHeight - champ.clientHeight) + "px";
+  }
+
+  champ.addEventListener("input", ajuster);
+  champ.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    champ.form.requestSubmit();
+  });
+  ajuster();
+})();
