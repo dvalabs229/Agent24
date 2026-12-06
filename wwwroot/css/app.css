@@ -182,3 +182,53 @@
   .app .accueil-chiffres { grid-template-columns: 1fr; gap: 0; }
   .app .accueil-chiffre { padding-bottom: 1rem; }
 }
+
+/* ==========================================================================
+   Animations : légères, et désactivées si le système demande moins de mouvement
+   ========================================================================== */
+@keyframes app-apparition {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes app-menu-apparition {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes app-pulsation {
+  0% { box-shadow: 0 0 0 0 rgba(31, 122, 80, 0.45); }
+  70%, 100% { box-shadow: 0 0 0 7px rgba(31, 122, 80, 0); }
+}
+
+/* Contenu de la page : chaque bloc apparaît en douceur, l'un après l'autre */
+.app .app-contenu-interne > * { animation: app-apparition 0.4s ease-out backwards; }
+.app .app-contenu-interne > :nth-child(2) { animation-delay: 0.06s; }
+.app .app-contenu-interne > :nth-child(3) { animation-delay: 0.12s; }
+.app .app-contenu-interne > :nth-child(4) { animation-delay: 0.18s; }
+.app .app-contenu-interne > :nth-child(n+5) { animation-delay: 0.24s; }
+
+/* Liens de la barre, boutons, ronds : transitions courtes */
+.app .app-lien,
+.app .app-deconnexion,
+.app .app-initiales { transition: background-color 0.15s ease, color 0.15s ease; }
+.app .app-lien svg { transition: transform 0.15s ease; }
+.app .app-lien:hover svg { transform: scale(1.08); }
+
+.app .btn { transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease; }
+.app .btn:hover { transform: translateY(-1px); }
+.app .btn:active { transform: translateY(0) scale(0.98); }
+.app .btn-success:hover { box-shadow: 0 4px 12px rgba(31, 122, 80, 0.25); }
+.app .btn-outline-success:hover { box-shadow: 0 4px 12px rgba(15, 20, 25, 0.08); }
+.app .btn:disabled { transform: none; box-shadow: none; }
+
+/* Menu déroulant du mode compact */
+.app .dropdown-menu.show { animation: app-menu-apparition 0.15s ease-out; }
+
+/* Pastille « Agent actif » : le point pulse doucement */
+.app .app-statut-actif .app-statut-point { animation: app-pulsation 2.4s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .app *, .app *::before, .app *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
