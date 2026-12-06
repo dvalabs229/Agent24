@@ -95,6 +95,64 @@ public class WuzapiMessagerie : IMessagerie
         return string.IsNullOrEmpty(donnees?.Id) ? null : donnees.Id;
     }
 
+    public async Task<byte[]?> TelechargerMediaAsync(Commerce commerce, TypeContenu type, DemandeMedia demande, CancellationToken ct = default)
+    {
+        // wuzapi n'a pas de route pour les stickers : on les télécharge comme des images.
+        var chemin = type == TypeContenu.Vocal ? "/chat/downloadaudio" : "/chat/downloadimage";
+
+        // Noms de champs de la documentation wuzapi (API.md). Un dictionnaire garde la casse telle quelle.
+        var corps = new Dictionary<string, object>();
+        if (demande.Url is not null) corps["Url"] = demande.Url;
+        if (demande.DirectPath is not null) corps["DirectPath"] = demande.DirectPath;
+        if (demande.MediaKey is not null) corps["MediaKey"] = demande.MediaKey;
+        if (demande.Mimetype is not null) corps["Mimetype"] = demande.Mimetype;
+        if (demande.FileEncSha256 is not null) corps["FileEncSHA256"] = demande.FileEncSha256;
+        if (demande.FileSha256 is not null) corps["FileSHA256"] = demande.FileSha256;
+        if (demande.FileLength is not null) corps["FileLength"] = demande.FileLength.Value;
+
+        var rep = await EnvoyerAsync(commerce, HttpMethod.Post, chemin, corps, ct);
+        if (!rep.IsSuccessStatusCode)
+        {
+            _log.LogWarning("wuzapi {Chemin} a répondu {Code} (commerce {CommerceId}) : {Extrait}",
+                chemin, (int)rep.StatusCode, commerce.Id, await ExtraitReponseAsync(rep, ct));
+            return null;
+        }
+
+        // Réponse : { "code": 200, "data": { "Data": "data:audio/ogg;base64,..." }, "success": true }. Lecture tolérante.
+        using var doc = await JsonDocument.ParseAsync(await rep.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        var donnees = Champ(doc.RootElement, "data");
+        var fichier = donnees.ValueKind == JsonValueKind.String ? donnees : Champ(donnees, "data");
+        var b64 = fichier.ValueKind == JsonValueKind.String ? fichier.GetString() : null;
+        if (string.IsNullOrEmpty(b64))
+        {
+            _log.LogWarning("wuzapi {Chemin} a répondu 200 sans fichier (commerce {CommerceId})", chemin, commerce.Id);
+            return null;
+        }
+
+        // Le préfixe « data:...;base64, » est retiré s'il est présent.
+        var debut = b64.IndexOf("base64,", StringComparison.OrdinalIgnoreCase);
+        if (debut >= 0) b64 = b64[(debut + 7)..];
+
+        try
+        {
+            return Convert.FromBase64String(b64);
+        }
+        catch (FormatException)
+        {
+            _log.LogWarning("wuzapi {Chemin} a renvoyé un fichier illisible (commerce {CommerceId})", chemin, commerce.Id);
+            return null;
+        }
+    }
+
+    // La propriété demandée sans tenir compte de la casse, ou un JsonElement vide si elle est absente.
+    private static JsonElement Champ(JsonElement parent, string nom)
+    {
+        if (parent.ValueKind != JsonValueKind.Object) return default;
+        foreach (var p in parent.EnumerateObject())
+            if (p.Name.Equals(nom, StringComparison.OrdinalIgnoreCase)) return p.Value;
+        return default;
+    }
+
     public async Task DeconnecterAsync(Commerce commerce, CancellationToken ct = default)
     {
         var rep = await EnvoyerAsync(commerce, HttpMethod.Post, "/session/logout", null, ct);

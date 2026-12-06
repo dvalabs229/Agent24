@@ -22,11 +22,13 @@ public class WebhookController : Controller
     private readonly AppDbContext _db;
     private readonly NotificateurConversations _notificateur;
     private readonly StockageMedias _stockage;
+    private readonly IMessagerie _messagerie;
 
     public WebhookController(
         ILogger<WebhookController> log, IOptions<WuzapiOptions> opt, IServiceMessages messages, FileMessages file, AppDbContext db,
-        NotificateurConversations notificateur, StockageMedias stockage)
+        NotificateurConversations notificateur, StockageMedias stockage, IMessagerie messagerie)
     {
+        _messagerie = messagerie;
         _notificateur = notificateur;
         _stockage = stockage;
         _log = log;
@@ -98,8 +100,8 @@ public class WebhookController : Controller
 
         // Une seule ligne par événement, sans aucun contenu : ni texte de message, ni en-tête, ni corps brut.
         _log.LogInformation(
-            "Webhook wuzapi : commerce {CommerceId}, événement {Type}, message {Id}, {Caracteres} caractère(s)",
-            commerceId, msg.TypeEvenement ?? "(inconnu)", msg.IdMessage ?? "(sans id)", msg.Texte?.Length ?? 0);
+            "Webhook wuzapi : commerce {CommerceId}, événement {Type}, message {Id}, {Caracteres} caractère(s), clés du message [{ClesMessage}]",
+            commerceId, msg.TypeEvenement ?? "(inconnu)", msg.IdMessage ?? "(sans id)", msg.Texte?.Length ?? 0, msg.ClesMessage);
 
         // Changement d'état de la connexion WhatsApp : on prévient la page Mon WhatsApp du commerce.
         if (msg.TypeEvenement is "Connected" or "Disconnected" or "PairSuccess" or "LoggedOut" or "QR")
@@ -188,7 +190,9 @@ public class WebhookController : Controller
         string? Mime = null,
         int? DureeSecondes = null,
         string? Base64 = null,
-        string Cles = ""); // noms des clés à la racine du JSON (diagnostic, jamais de valeurs)
+        string Cles = "", // noms des clés à la racine du JSON (diagnostic, jamais de valeurs)
+        string ClesMessage = "", // noms des clés de event.Message, par exemple audioMessage (diagnostic, jamais de valeurs)
+        DemandeMedia? Demande = null); // champs du message média, pour le télécharger auprès de wuzapi
 
     // Message prêt à être enregistré : le texte lu par l'agent et, pour un média, son fichier stocké.
     private record ContenuPret(TypeContenu Type, string Texte, string? Chemin = null, string? Mime = null, int? Duree = null);
@@ -222,6 +226,7 @@ public class WebhookController : Controller
             TypeContenu? contenu = null;
             string? mime = null;
             int? duree = null;
+            JsonElement fichier = default; // l'objet audioMessage, imageMessage ou stickerMessage
             if (!string.IsNullOrWhiteSpace(texte))
             {
                 contenu = TypeContenu.Texte;
@@ -235,6 +240,7 @@ public class WebhookController : Controller
                 if (audio.ValueKind == JsonValueKind.Object)
                 {
                     contenu = TypeContenu.Vocal;
+                    fichier = audio;
                     mime = Chaine(Prop(audio, "mimetype"));
                     duree = Entier(Prop(audio, "seconds"));
                     texte = "";
@@ -242,12 +248,14 @@ public class WebhookController : Controller
                 else if (image.ValueKind == JsonValueKind.Object)
                 {
                     contenu = TypeContenu.Image;
+                    fichier = image;
                     mime = Chaine(Prop(image, "mimetype"));
                     texte = Chaine(Prop(image, "caption")) ?? ""; // la légende est le texte lu par l'agent
                 }
                 else if (sticker.ValueKind == JsonValueKind.Object)
                 {
                     contenu = TypeContenu.Sticker;
+                    fichier = sticker;
                     mime = Chaine(Prop(sticker, "mimetype"));
                     texte = "";
                 }
@@ -278,6 +286,15 @@ public class WebhookController : Controller
                 }
             }
 
+            // Champs qui permettent à wuzapi de télécharger le fichier quand il n'est pas joint au webhook.
+            var demande = fichier.ValueKind == JsonValueKind.Object
+                ? new DemandeMedia(
+                    Chaine(PropSansCasse(fichier, "url")), Chaine(PropSansCasse(fichier, "directPath")),
+                    Chaine(PropSansCasse(fichier, "mediaKey")), Chaine(PropSansCasse(fichier, "mimetype")),
+                    Chaine(PropSansCasse(fichier, "fileEncSHA256")), Chaine(PropSansCasse(fichier, "fileSHA256")),
+                    Entier(PropSansCasse(fichier, "fileLength")))
+                : null;
+
             DateTime? date = null;
             if (DateTime.TryParse(Chaine(Prop(info, "Timestamp")), CultureInfo.InvariantCulture,
                     DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var d))
@@ -297,7 +314,9 @@ public class WebhookController : Controller
                 Mime: mimeRacine ?? mime,
                 DureeSecondes: duree,
                 Base64: base64,
-                Cles: string.Join(",", cles));
+                Cles: string.Join(",", cles),
+                ClesMessage: message.ValueKind == JsonValueKind.Object ? string.Join(",", message.EnumerateObject().Select(p => p.Name)) : "",
+                Demande: demande);
         }
         catch (JsonException)
         {
@@ -326,8 +345,9 @@ public class WebhookController : Controller
         return null;
     }
 
-    // Vocal, image, sticker : décode et stocke le fichier. Tout échec (base64 absent ou invalide, fichier trop gros,
-    // disque) donne un message NonSupporte avec un texte de remplacement. Jamais de contenu ni de base64 dans le journal.
+    // Vocal, image, sticker : récupère le fichier (base64 joint au webhook, sinon téléchargement auprès de wuzapi) et le stocke.
+    // Tout échec (fichier introuvable, trop gros, disque) donne un message NonSupporte avec un texte de remplacement.
+    // Jamais de contenu, de base64, d'adresse ni de clé de média dans le journal.
     private async Task<ContenuPret> PreparerContenuAsync(int commerceId, MessageWuzapi msg)
     {
         var type = msg.Contenu!.Value;
@@ -347,15 +367,13 @@ public class WebhookController : Controller
 
         byte[]? octets = null;
         long taille = 0;
-        string? probleme = null;
         var tropGros = false;
+        string source;
 
-        if (string.IsNullOrEmpty(b64))
+        if (!string.IsNullOrEmpty(b64))
         {
-            probleme = "base64 absent";
-        }
-        else
-        {
+            source = "webhook";
+
             // Estimation avant de décoder : on ne décode pas un fichier manifestement trop gros.
             taille = (long)b64.Length / 4 * 3;
             if (taille - 2 > _stockage.TailleMaxOctets)
@@ -372,15 +390,35 @@ public class WebhookController : Controller
                 }
                 catch (FormatException)
                 {
-                    probleme = "base64 invalide";
+                    // octets reste null : traité plus bas comme un fichier illisible
+                }
+            }
+        }
+        else
+        {
+            // wuzapi n'a pas joint le fichier au webhook : on le télécharge par l'API de wuzapi.
+            source = "téléchargement";
+
+            if (msg.Demande?.FileLength > _stockage.TailleMaxOctets)
+            {
+                taille = msg.Demande.FileLength.Value;
+                tropGros = true;
+            }
+            else
+            {
+                octets = await TelechargerAsync(commerceId, type, msg);
+                if (octets is not null)
+                {
+                    taille = octets.Length;
+                    tropGros = taille > _stockage.TailleMaxOctets;
                 }
             }
         }
 
         // Diagnostic : aucune valeur de message, seulement des types et des tailles.
         _log.LogInformation(
-            "Média reçu : type {Type}, clés à la racine [{Cles}], mimeType {Mime}, taille {Octets} octet(s), durée {Duree} s",
-            type, msg.Cles, mime ?? "(absent)", taille, msg.DureeSecondes?.ToString() ?? "(sans)");
+            "Média reçu : type {Type}, clés à la racine [{Cles}], mimeType {Mime}, taille {Octets} octet(s), durée {Duree} s, fichier obtenu par {Source}",
+            type, msg.Cles, mime ?? "(absent)", taille, msg.DureeSecondes?.ToString() ?? "(sans)", source);
 
         if (tropGros)
         {
@@ -391,8 +429,8 @@ public class WebhookController : Controller
 
         if (octets is null)
         {
-            _log.LogWarning("Média {Type} ({Id}) non enregistré : {Probleme}. Vérifiez les clés à la racine du JSON dans la ligne précédente.",
-                type, msg.IdMessage, probleme);
+            _log.LogWarning("Média {Type} ({Id}) non enregistré : fichier introuvable (obtenu par {Source})",
+                type, msg.IdMessage, source);
             return new ContenuPret(TypeContenu.NonSupporte, TexteFichierIllisible);
         }
 
@@ -406,6 +444,23 @@ public class WebhookController : Controller
             // Le message reste enregistré : on répond 200 plutôt que de le perdre.
             _log.LogError(ex, "Média {Type} ({Id}) non enregistré : écriture impossible dans le dossier des médias", type, msg.IdMessage);
             return new ContenuPret(TypeContenu.NonSupporte, TexteFichierIllisible);
+        }
+    }
+
+    // Demande le fichier à wuzapi. Null si c'est impossible : l'erreur est journalisée et le message devient NonSupporte.
+    private async Task<byte[]?> TelechargerAsync(int commerceId, TypeContenu type, MessageWuzapi msg)
+    {
+        if (msg.Demande is null) return null;
+
+        try
+        {
+            var commerce = await _db.Commerces.AsNoTracking().FirstOrDefaultAsync(c => c.Id == commerceId);
+            return commerce is null ? null : await _messagerie.TelechargerMediaAsync(commerce, type, msg.Demande);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or JsonException)
+        {
+            _log.LogWarning(ex, "Média {Type} ({Id}) : téléchargement impossible auprès de wuzapi", type, msg.IdMessage);
+            return null;
         }
     }
 
@@ -426,7 +481,16 @@ public class WebhookController : Controller
     private static JsonElement Prop(JsonElement parent, string nom) =>
         parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(nom, out var valeur) ? valeur : default;
 
-    private static string? Chaine(JsonElement e) => e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+    // Comme Prop, sans tenir compte de la casse (URL, url...).
+    private static JsonElement PropSansCasse(JsonElement parent, string nom)
+    {
+        if (parent.ValueKind != JsonValueKind.Object) return default;
+        foreach (var p in parent.EnumerateObject())
+            if (p.Name.Equals(nom, StringComparison.OrdinalIgnoreCase)) return p.Value;
+        return default;
+    }
+
+    private static string? Chaine(JsonElement e) = e.ValueKind == JsonValueKind.String ? e.GetString() : null;
 
     private static bool Booleen(JsonElement e) => e.ValueKind == JsonValueKind.True;
 

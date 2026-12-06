@@ -12,6 +12,14 @@ public record StatutWhatsApp(bool Connecte, bool Lie, string? Numero = null);
 /// Toutes les méthodes agissent sur la session wuzapi du commerce passé en paramètre
 /// (son TokenWuzapi). Elles lèvent InvalidOperationException si ce commerce n'a pas de session wuzapi.
 /// </summary>
+/// <summary>
+/// Champs d'un message média reçu (audioMessage, imageMessage, stickerMessage) dont wuzapi a besoin pour télécharger le fichier.
+/// Ce sont des secrets de média : ils ne sont jamais journalisés.
+/// </summary>
+public record DemandeMedia(
+    string? Url, string? DirectPath, string? MediaKey, string? Mimetype,
+    string? FileEncSha256, string? FileSha256, int? FileLength);
+
 public interface IMessagerie
 {
     Task<StatutWhatsApp> ObtenirStatutAsync(Commerce commerce, CancellationToken ct = default);
@@ -32,6 +40,11 @@ public interface IMessagerie
     /// Lève une exception si l'envoi échoue.
     /// </summary>
     Task<string?> EnvoyerTexteAsync(Commerce commerce, string numero, string texte, CancellationToken ct = default);
+    /// <summary>
+    /// Télécharge le fichier d'un média reçu (wuzapi : /chat/downloadaudio pour un vocal, /chat/downloadimage pour une image
+    /// ou un sticker). Retourne les octets, ou null si wuzapi ne renvoie pas le fichier.
+    /// </summary>
+    Task<byte[]?> TelechargerMediaAsync(Commerce commerce, TypeContenu type, DemandeMedia demande, CancellationToken ct = default);
     /// <summary>Délie le numéro : il faudra rescanner un QR code.</summary>
     Task DeconnecterAsync(Commerce commerce, CancellationToken ct = default);
 }
