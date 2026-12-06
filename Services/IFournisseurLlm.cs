@@ -1,7 +1,10 @@
 namespace Agent24.Services;
 
-/// <summary>Un message de la conversation envoyé au LLM. Role vaut "user" ou "assistant".</summary>
-public record MessageLlm(string Role, string Texte);
+/// <summary>Une image jointe à un message : type MIME (jpeg, png, webp ou gif) et contenu en base64.</summary>
+public record ImageLlm(string TypeMime, string DonneesBase64);
+
+/// <summary>Un message de la conversation envoyé au LLM. Role vaut "user" ou "assistant". Images : facultatif.</summary>
+public record MessageLlm(string Role, string Texte, IReadOnlyList<ImageLlm>? Images = null);
 
 public interface IFournisseurLlm
 {

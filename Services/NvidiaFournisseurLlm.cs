@@ -33,7 +33,7 @@ public class NvidiaFournisseurLlm : IFournisseurLlm
 
         // Format OpenAI : le prompt système est le premier message, avec le rôle "system".
         var tous = new List<object> { new { role = "system", content = promptSysteme } };
-        tous.AddRange(messages.Select(m => new { role = m.Role, content = m.Texte }));
+        tous.AddRange(messages.Select(m => new { role = m.Role, content = ContenuMessage(m) }));
 
         var corps = new
         {
@@ -72,6 +72,18 @@ public class NvidiaFournisseurLlm : IFournisseurLlm
         {
             throw new InvalidOperationException("Réponse illisible de l'API Nvidia.", ex);
         }
+    }
+
+    // Sans image : le texte seul. Avec images : des blocs "image_url" (URL de données), puis le bloc texte.
+    private static object ContenuMessage(MessageLlm m)
+    {
+        if (m.Images is null || m.Images.Count == 0) return m.Texte;
+
+        var blocs = new List<object>();
+        foreach (var image in m.Images)
+            blocs.Add(new { type = "image_url", image_url = new { url = $"data:{image.TypeMime};base64,{image.DonneesBase64}" } });
+        blocs.Add(new { type = "text", text = m.Texte });
+        return blocs;
     }
 
     // Réponse attendue : { "choices": [ { "message": { "content": "..." }, "finish_reason": "stop" } ] }

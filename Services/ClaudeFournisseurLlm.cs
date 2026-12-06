@@ -39,7 +39,7 @@ public class ClaudeFournisseurLlm : IFournisseurLlm
             // Haiku 5.5 réfléchit par défaut et ces "tokens de réflexion" comptent dans max_tokens :
             // avec une limite de 500, il pourrait s'arrêter avant d'écrire la réponse.
             thinking = new { type = "disabled" },
-            messages = messages.Select(m => new { role = m.Role, content = m.Texte }).ToList()
+            messages = messages.Select(m => new { role = m.Role, content = ContenuMessage(m) }).ToList()
         };
 
         using var req = new HttpRequestMessage(HttpMethod.Post, "v1/messages")
@@ -68,6 +68,18 @@ public class ClaudeFournisseurLlm : IFournisseurLlm
         {
             throw new InvalidOperationException("Réponse illisible de l'API Anthropic.", ex);
         }
+    }
+
+    // Sans image : le texte seul. Avec images : des blocs, d'abord les images (base64), puis le texte.
+    private static object ContenuMessage(MessageLlm m)
+    {
+        if (m.Images is null || m.Images.Count == 0) return m.Texte;
+
+        var blocs = new List<object>();
+        foreach (var image in m.Images)
+            blocs.Add(new { type = "image", source = new { type = "base64", media_type = image.TypeMime, data = image.DonneesBase64 } });
+        blocs.Add(new { type = "text", text = m.Texte });
+        return blocs;
     }
 
     // Réponse attendue : { "content": [ {"type":"text","text":"..."}, ... ], "stop_reason": "end_turn", ... }

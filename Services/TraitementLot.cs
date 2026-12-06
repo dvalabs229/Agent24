@@ -13,6 +13,14 @@ public class TraitementLot
     private const int MaxEssais = 3;
     private static readonly TimeSpan DelaiNouvelEssai = TimeSpan.FromSeconds(5);
 
+    // Images (et stickers) transmises au LLM : au plus 4 par appel, dans ces formats seulement.
+    private const int MaxImagesParAppel = 4;
+    private const int MaxBase64Image = 5_000_000; // l'API Anthropic refuse une image de plus de 5 Mo
+    private static readonly HashSet<string> FormatsImage = new() { "image/jpeg", "image/png", "image/webp", "image/gif" };
+
+    // Sort des images d'un lot : celles envoyées au LLM (par id de message), les illisibles, et celles au-delà de la limite.
+    private record ImagesLot(Dictionary<int, ImageLlm> Envoyees, HashSet<int> Illisibles, HashSet<int> NonTransmises);
+
     private readonly IServiceScopeFactory _scopes;
     private readonly FileMessages _file;
     private readonly StockageMedias _medias;
@@ -59,12 +67,13 @@ public class TraitementLot
             }
 
             // Le lot : messages entrants non traités, du plus ancien au plus récent.
-            // Les vocaux y entrent (transcrits en préparant le lot) ; l'image n'y entre pas tant que l'étape 5 n'est pas faite.
+            // Les vocaux y entrent (transcrits en préparant le lot), les images et stickers aussi (transmis au LLM).
             var lot = await db.Messages
                 .Where(m => m.ConversationId == conversationId
                     && m.Sens == SensMessage.Entrant
                     && !m.Traite
-                    && (m.TypeContenu == TypeContenu.Texte || m.TypeContenu == TypeContenu.NonSupporte || m.TypeContenu == TypeContenu.Vocal))
+                    && (m.TypeContenu == TypeContenu.Texte || m.TypeContenu == TypeContenu.NonSupporte || m.TypeContenu == TypeContenu.Vocal
+                        || m.TypeContenu == TypeContenu.Image || m.TypeContenu == TypeContenu.Sticker))
                 .OrderBy(m => m.Id)
                 .ToListAsync(ct);
             if (lot.Count == 0) return false;
@@ -120,10 +129,12 @@ public class TraitementLot
             var historique = await PreparerLotAsync(scope, db, conversation, lot, ct);
             var prompt = ConstructeurPrompt.Construire(commerce);
 
-            // Pour surveiller le coût : on journalise des tailles, jamais le contenu des messages.
+            // Pour surveiller le coût : on journalise des tailles, jamais le contenu des messages ni des images.
+            var images = historique.SelectMany(m => m.Images ?? Array.Empty<ImageLlm>()).ToList();
             _log.LogInformation(
-                "Appel LLM pour un lot de {Nombre} message(s) : prompt de {CaracteresPrompt} caractères, {NombreMessages} message(s) envoyé(s) ({CaracteresMessages} caractères)",
-                lot.Count, prompt.Length, historique.Count, historique.Sum(m => m.Texte.Length));
+                "Appel LLM pour un lot de {Nombre} message(s) : prompt de {CaracteresPrompt} caractères, {NombreMessages} message(s) envoyé(s) ({CaracteresMessages} caractères), {NombreImages} image(s) ({OctetsImages} octet(s))",
+                lot.Count, prompt.Length, historique.Count, historique.Sum(m => m.Texte.Length),
+                images.Count, images.Sum(i => (long)i.DonneesBase64.Length / 4 * 3));
 
             var llm = scope.ServiceProvider.GetRequiredService<IFournisseurLlm>();
             string reponse;
@@ -149,7 +160,7 @@ public class TraitementLot
         await RepondreAsync(messagerie, db, conversation, lot, raisonAttente, texteReponse, ct);
     }
 
-    // Préparation du lot : transcription des vocaux (l'étape 5 y ajoutera les images), puis historique pour le LLM.
+    // Préparation du lot : transcription des vocaux, lecture des images, puis historique pour le LLM.
     // Retourne l'historique envoyé au LLM, du plus ancien au plus récent, jusqu'au dernier message du lot inclus.
     private async Task<List<MessageLlm>> PreparerLotAsync(IServiceScope scope, AppDbContext db, Conversation conversation, List<Message> lot, CancellationToken ct)
     {
@@ -173,7 +184,81 @@ public class TraitementLot
             }
         }
 
-        return await ChargerHistoriqueAsync(db, conversation.Id, lot.Max(m => m.Id), ct);
+        var images = await ChargerImagesAsync(lot, ct);
+        return await ChargerHistoriqueAsync(db, conversation.Id, lot.Max(m => m.Id), images, ct);
+    }
+
+    // Lit les images et stickers du lot (jamais ceux de l'historique). Les plus récents d'abord : au-delà de
+    // MaxImagesParAppel images transmises, les autres sont seulement citées dans le texte.
+    private async Task<ImagesLot> ChargerImagesAsync(List<Message> lot, CancellationToken ct)
+    {
+        var resultat = new ImagesLot(new(), new(), new());
+
+        foreach (var m in lot.Where(m => m.TypeContenu is TypeContenu.Image or TypeContenu.Sticker).OrderByDescending(m => m.Id))
+        {
+            if (resultat.Envoyees.Count >= MaxImagesParAppel)
+            {
+                resultat.NonTransmises.Add(m.Id);
+                continue;
+            }
+
+            var image = await LireImageAsync(m, ct);
+            if (image is null) resultat.Illisibles.Add(m.Id);
+            else resultat.Envoyees[m.Id] = image;
+        }
+
+        return resultat;
+    }
+
+    // Lit et encode une image. Retourne null si elle est inutilisable (format refusé, fichier introuvable ou trop gros) :
+    // elle est alors citée comme « illisible », sans faire échouer le lot. Journal : jamais le contenu ni le chemin.
+    private async Task<ImageLlm?> LireImageAsync(Message m, CancellationToken ct)
+    {
+        var mime = (m.MediaMime ?? "").Split(';')[0].Trim().ToLowerInvariant();
+        if (!FormatsImage.Contains(mime))
+        {
+            _log.LogWarning("Image {Id} : format non pris en charge ({Mime}), citée comme illisible", m.Id, mime.Length == 0 ? "(absent)" : mime);
+            return null;
+        }
+
+        string donnees;
+        try
+        {
+            using var flux = _medias.Ouvrir(m.MediaChemin);
+            if (flux is null)
+            {
+                _log.LogWarning("Image {Id} : fichier introuvable, citée comme illisible", m.Id);
+                return null;
+            }
+            using var memoire = new MemoryStream();
+            await flux.CopyToAsync(memoire, ct);
+            donnees = Convert.ToBase64String(memoire.ToArray());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogWarning("Image {Id} : lecture impossible ({Erreur}), citée comme illisible", m.Id, ex.GetType().Name);
+            return null;
+        }
+
+        if (donnees.Length > MaxBase64Image)
+        {
+            _log.LogWarning("Image {Id} : trop volumineuse pour le LLM, citée comme illisible", m.Id);
+            return null;
+        }
+
+        return new ImageLlm(mime, donnees);
+    }
+
+    // Texte d'une image ou d'un sticker tel que le LLM le reçoit (construit à la volée, jamais stocké).
+    // Hors lot, l'image n'est dans aucun des ensembles : seule la mention est envoyée, sans les données.
+    private static string TexteMediaPourLlm(TypeContenu type, string? legende, int id, ImagesLot images)
+    {
+        if (type == TypeContenu.Sticker) return "[Le client a envoyé un sticker]";
+
+        var mention = images.Illisibles.Contains(id) ? "[Le client a envoyé une image illisible]"
+            : images.NonTransmises.Contains(id) ? "[Le client a envoyé une autre image non transmise]"
+            : "[Le client a envoyé une image]";
+        return string.IsNullOrWhiteSpace(legende) ? mention : mention + " " + legende.Trim();
     }
 
     // Transcrit un vocal : un second essai immédiat si l'appel échoue. Retourne null si le vocal reste intranscriptible
@@ -311,7 +396,7 @@ public class TraitementLot
     // Les derniers messages de la conversation, du plus ancien au plus récent, jusqu'au dernier message du lot inclus.
     // On s'arrête là (Id <= idDernierDuLot) : un message arrivé après sera traité dans le lot suivant.
     // L'API Anthropic exige que la liste commence par un message "user" et alterne les rôles.
-    private async Task<List<MessageLlm>> ChargerHistoriqueAsync(AppDbContext db, int conversationId, int idDernierDuLot, CancellationToken ct)
+    private async Task<List<MessageLlm>> ChargerHistoriqueAsync(AppDbContext db, int conversationId, int idDernierDuLot, ImagesLot images, CancellationToken ct)
     {
         var nombre = Math.Max(1, _llmOptions.NombreMessagesHistorique);
 
@@ -319,16 +404,30 @@ public class TraitementLot
             .Where(m => m.ConversationId == conversationId && m.Id <= idDernierDuLot)
             .OrderByDescending(m => m.Id)
             .Take(nombre)
-            .Select(m => new { m.Sens, m.Texte, m.TypeContenu, m.DureeSecondes })
+            .Select(m => new { m.Id, m.Sens, m.Texte, m.TypeContenu, m.DureeSecondes })
             .ToListAsync(ct);
         lignes.Reverse(); // du plus ancien au plus récent
 
         var resultat = new List<MessageLlm>();
         foreach (var ligne in lignes)
         {
-            // Un vocal client est toujours annoncé comme tel ; pour les autres messages, l'API refuse un texte vide.
-            var estVocal = ligne.Sens == SensMessage.Entrant && ligne.TypeContenu == TypeContenu.Vocal;
-            var texte = estVocal ? TexteVocalPourLlm(ligne.Texte, ligne.DureeSecondes) : ligne.Texte;
+            // Un vocal, une image ou un sticker client est toujours annoncé comme tel ; pour les autres messages, l'API refuse un texte vide.
+            var entrant = ligne.Sens == SensMessage.Entrant;
+            ImageLlm? image = null;
+            string texte;
+            if (entrant && ligne.TypeContenu == TypeContenu.Vocal)
+            {
+                texte = TexteVocalPourLlm(ligne.Texte, ligne.DureeSecondes);
+            }
+            else if (entrant && ligne.TypeContenu is TypeContenu.Image or TypeContenu.Sticker)
+            {
+                texte = TexteMediaPourLlm(ligne.TypeContenu, ligne.Texte, ligne.Id, images);
+                images.Envoyees.TryGetValue(ligne.Id, out image); // null hors lot
+            }
+            else
+            {
+                texte = ligne.Texte;
+            }
             if (string.IsNullOrWhiteSpace(texte)) continue;
 
             var role = ligne.Sens == SensMessage.Entrant ? "user" : "assistant";
@@ -336,11 +435,18 @@ public class TraitementLot
             // La liste doit commencer par un message "user" : on retire les "assistant" en tête.
             if (resultat.Count == 0 && role == "assistant") continue;
 
-            // Deux messages de même rôle à la suite sont fusionnés en un seul : c'est ce qui regroupe le lot.
+            // Deux messages de même rôle à la suite sont fusionnés en un seul : c'est ce qui regroupe le lot
+            // (textes concaténés, listes d'images concaténées).
             if (resultat.Count > 0 && resultat[^1].Role == role)
-                resultat[^1] = resultat[^1] with { Texte = resultat[^1].Texte + "\n" + texte };
+            {
+                var precedent = resultat[^1];
+                var imagesFusion = image is null ? precedent.Images : (precedent.Images ?? Array.Empty<ImageLlm>()).Append(image).ToList();
+                resultat[^1] = precedent with { Texte = precedent.Texte + "\n" + texte, Images = imagesFusion };
+            }
             else
-                resultat.Add(new MessageLlm(role, texte));
+            {
+                resultat.Add(new MessageLlm(role, texte, image is null ? null : new List<ImageLlm> { image }));
+            }
         }
 
         return resultat;

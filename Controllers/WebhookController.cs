@@ -168,7 +168,6 @@ public class WebhookController : Controller
 
             // Étape 4a : le traitement se fait en arrière-plan, on répond 200 tout de suite.
             // Jamais pour un doublon : seul un message nouvellement enregistré est enfilé.
-            // Image et sticker sont déjà marqués traités : l'agent ne les reprend pas (étape 5). Le vocal est enfilé.
             if (!enregistre.Traite) _file.Enfiler(enregistre.Id);
         }
 

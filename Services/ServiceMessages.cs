@@ -79,10 +79,8 @@ public class ServiceMessages : IServiceMessages
                 MediaChemin = mediaChemin,
                 MediaMime = mediaMime,
                 DureeSecondes = dureeSecondes,
-                DateMessage = dateMessage,
-                // Image, sticker : pas encore traités par l'agent (étape 5), donc jamais enfilés.
-                // Le vocal est traité (transcrit) avec son lot.
-                Traite = typeContenu is TypeContenu.Image or TypeContenu.Sticker
+                DateMessage = dateMessage
+                // Traite reste à false : vocal, image et sticker sont traités avec leur lot.
             };
             _db.Messages.Add(message);
 

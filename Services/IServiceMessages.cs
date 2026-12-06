@@ -12,7 +12,7 @@ public interface IServiceMessages
     /// "numeroTelephone" (facultatif) est le vrai numéro du client (chiffres seuls), quand wuzapi le fournit
     /// pour un identifiant @lid. Même règle : null ou vide = on ne touche à rien.
     /// "typeContenu", "mediaChemin" (relatif), "mediaMime" et "dureeSecondes" décrivent un média (vocal, image, sticker).
-    /// Un vocal, une image ou un sticker est enregistré déjà traité (Traite = true) : l'agent ne le reprend pas.
+    /// Comme tout message entrant, un vocal, une image ou un sticker est enregistré non traité : l'agent le reprend avec son lot.
     /// </summary>
     Task<Message?> EnregistrerEntrantAsync(
         int commerceId, string numeroClient, string? nomClient, string idExterne, string texte, DateTime dateMessage,
