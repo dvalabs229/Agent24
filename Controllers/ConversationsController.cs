@@ -14,46 +14,22 @@ public class ConversationsController : Controller
     private readonly AppDbContext _db;
     private readonly IMessagerie _messagerie;
     private readonly ICommerceCourant _commerceCourant;
+    private readonly ConvertisseurHeure _heure;
     private readonly ILogger<ConversationsController> _log;
 
     public ConversationsController(
-        AppDbContext db, IMessagerie messagerie, ICommerceCourant commerceCourant, ILogger<ConversationsController> log)
+        AppDbContext db, IMessagerie messagerie, ICommerceCourant commerceCourant, ConvertisseurHeure heure, ILogger<ConversationsController> log)
     {
         _db = db;
         _messagerie = messagerie;
         _commerceCourant = commerceCourant;
+        _heure = heure;
         _log = log;
     }
 
     public async Task<IActionResult> Index(CancellationToken ct)
     {
-        var commerceId = await _commerceCourant.ObtenirCommerceIdAsync(ct);
-
-        // Une seule requête : le dernier message de chaque conversation est lu par une sous-requête.
-        var lignes = await _db.Conversations
-            .Where(c => c.CommerceId == commerceId)
-            .OrderByDescending(c => c.DateDernierMessage).ThenByDescending(c => c.Id)
-            .Select(c => new
-            {
-                c.Id,
-                c.NumeroClient,
-                c.NomClient,
-                c.Mode,
-                c.DateDernierMessage,
-                DernierTexte = c.Messages.OrderByDescending(m => m.Id).Select(m => m.Texte).FirstOrDefault()
-            })
-            .ToListAsync(ct);
-
-        var vm = lignes.Select(l => new ConversationResumeViewModel
-        {
-            Id = l.Id,
-            NomAffichage = NomAffichage(l.NomClient, l.NumeroClient),
-            ApercuDernierMessage = Apercu(l.DernierTexte),
-            DateDernierMessage = l.DateDernierMessage,
-            Mode = l.Mode
-        }).ToList();
-
-        return View(vm);
+        return View(new ConversationsPageViewModel { Conversations = await ChargerListeAsync(null, ct) });
     }
 
     public async Task<IActionResult> Detail(int id, CancellationToken ct)
@@ -144,6 +120,72 @@ public class ConversationsController : Controller
         return View(nameof(Detail), vm);
     }
 
+    // Les 100 conversations les plus récentes du commerce courant, avec leur dernier message.
+    // idActif : la conversation ouverte à droite (surlignée dans la liste).
+    private async Task<List<ConversationResumeViewModel>> ChargerListeAsync(int? idActif, CancellationToken ct)
+    {
+        var commerceId = await _commerceCourant.ObtenirCommerceIdAsync(ct);
+
+        // Une seule requête : le dernier message de chaque conversation est lu par une sous-requête.
+        var lignes = await _db.Conversations
+            .Where(c => c.CommerceId == commerceId)
+            .OrderByDescending(c => c.DateDernierMessage).ThenByDescending(c => c.Id)
+            .Take(100)
+            .Select(c => new
+            {
+                c.Id,
+                c.NumeroClient,
+                c.NomClient,
+                c.Mode,
+                c.AttenteResponsable,
+                c.DateDernierMessage,
+                Dernier = c.Messages
+                    .OrderByDescending(m => m.Id)
+                    .Select(m => new { m.Texte, m.Sens, m.EnvoyeParCommercant })
+                    .FirstOrDefault()
+            })
+            .ToListAsync(ct);
+
+        var aujourdhui = _heure.Locale(DateTime.UtcNow).Date;
+
+        return lignes.Select(l =>
+        {
+            var apercu = Apercu(l.Dernier?.Texte);
+            var prefixe = l.Dernier is null || apercu == "" || l.Dernier.Sens != SensMessage.Sortant
+                ? ""
+                : l.Dernier.EnvoyeParCommercant ? "Vous : " : "Agent : ";
+            var initiales = Texte.Initiales(l.NomClient);
+
+            return new ConversationResumeViewModel
+            {
+                Id = l.Id,
+                NomAffichage = NomAffichage(l.NomClient, l.NumeroClient),
+                Initiales = initiales == "" ? "#" : initiales,
+                ApercuDernierMessage = apercu,
+                ApercuAvecAuteur = prefixe + apercu,
+                DateDernierMessage = l.DateDernierMessage,
+                EtiquetteDate = EtiquetteDate(l.DateDernierMessage, aujourdhui),
+                Mode = l.Mode,
+                ATraiter = l.AttenteResponsable,
+                Active = l.Id == idActif
+            };
+        }).ToList();
+    }
+
+    // Aujourd'hui : l'heure ; hier : « Hier » ; 6 derniers jours : « Jeu. » ; plus ancien : « 03/12 ».
+    private string EtiquetteDate(DateTime dateUtc, DateTime aujourdhui)
+    {
+        var date = _heure.Locale(dateUtc);
+        var ecart = (aujourdhui - date.Date).Days;
+
+        if (ecart <= 0) return date.ToString("HH:mm");
+        if (ecart == 1) return "Hier";
+        if (ecart <= 6) return JoursAbreges[(int)date.DayOfWeek];
+        return date.ToString("dd/MM");
+    }
+
+    private static readonly string[] JoursAbreges = { "Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam." };
+
     // Le filtre sur CommerceId empêche d'ouvrir la conversation d'un autre commerce.
     // Messages triés par Id : c'est l'ordre d'enregistrement, le même que celui vu par le LLM.
     private async Task<DetailConversationViewModel?> ChargerDetailAsync(int id, CancellationToken ct)
@@ -190,11 +232,25 @@ public class ConversationsController : Controller
             .FirstOrDefaultAsync(c => c.Id == id && c.CommerceId == commerceId, ct);
     }
 
-    // Ce que le commerçant voit : le nom du client s'il est connu, sinon son identifiant WhatsApp
-    // sans le suffixe (@s.whatsapp.net ou @lid). Affichage seulement : NumeroClient reste intact en base.
+    // Ce que le commerçant voit : le nom du client s'il est connu ; sinon son numéro formaté
+    // (identifiant @s.whatsapp.net) ou « Client sans nom » (identifiant @lid, qui n'est pas un numéro).
+    // Affichage seulement : NumeroClient reste intact en base.
     private static string NomAffichage(string? nomClient, string numeroClient)
     {
         if (!string.IsNullOrWhiteSpace(nomClient)) return nomClient.Trim();
+
+        const string suffixeNumero = "@s.whatsapp.net";
+        if (numeroClient.EndsWith(suffixeNumero, StringComparison.OrdinalIgnoreCase))
+        {
+            var brut = numeroClient[..^suffixeNumero.Length];
+            var deuxPoints = brut.IndexOf(':'); // suffixe d'appareil éventuel (22901020304:12)
+            if (deuxPoints > 0) brut = brut[..deuxPoints];
+
+            var numero = Texte.FormaterNumero(brut);
+            return numero == "" ? "Client sans nom" : numero;
+        }
+
+        if (numeroClient.EndsWith("@lid", StringComparison.OrdinalIgnoreCase)) return "Client sans nom";
 
         var arobase = numeroClient.IndexOf('@');
         return arobase > 0 ? numeroClient[..arobase] : numeroClient;

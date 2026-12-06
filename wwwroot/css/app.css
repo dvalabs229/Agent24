@@ -320,6 +320,41 @@
 .app .param-pied { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--trait); }
 
 /* ==========================================================================
+   Conversations : liste à gauche, fil à droite (barre latérale étroite)
+   ========================================================================== */
+.app.app-compact .app-contenu-interne { max-width: none; padding: 0; }
+.app .conv-page { display: flex; height: calc(100dvh - 54px); overflow: hidden; }
+.app .conv-liste { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; background: #fff; }
+.app .conv-fil { flex: 1 1 auto; min-width: 0; flex-direction: column; background: var(--gris-fond); }
+.app .conv-vide { margin: auto; color: var(--texte-doux); }
+
+.app .conv-liste-haut { padding: 1.5rem 1.5rem 1rem; }
+.app .conv-liste-haut .app-titre { margin-bottom: 1rem; }
+.app .conv-recherche { padding: 0.6rem 0.9rem; border-color: #C9D1CC; border-radius: 8px; }
+.app .conv-recherche:focus { border-color: var(--vert); box-shadow: 0 0 0 0.2rem rgba(31, 122, 80, 0.15); }
+
+.app .conv-defile { flex: 1 1 auto; min-height: 0; overflow-y: auto; border-top: 1px solid var(--trait); }
+.app .conv-ligne { display: flex; align-items: center; gap: 0.9rem; padding: 0.9rem 1.5rem; border-bottom: 1px solid var(--trait); color: var(--texte); text-decoration: none; }
+.app .conv-ligne:hover, .app .conv-ligne.active { background: var(--gris-fond); }
+.app .conv-rond { flex: 0 0 44px; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: var(--gris-photo); font-size: 0.9rem; font-weight: 600; }
+.app .conv-corps { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; gap: 0.15rem; }
+.app .conv-ligne-haut, .app .conv-ligne-bas { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.app .conv-nom, .app .conv-apercu { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.app .conv-nom { font-weight: 500; }
+.app .conv-apercu { color: var(--texte-doux); }
+.app .conv-apercu.fw-bold { color: var(--texte); }
+.app .conv-date { flex-shrink: 0; color: var(--texte-doux); font-size: 0.85rem; }
+.app .conv-a-traiter { flex-shrink: 0; color: var(--vert); font-size: 0.85rem; font-weight: 600; }
+
+.app .conv-liste-vide { padding: 1.5rem; color: var(--texte-doux); }
+.app .conv-liste-vide a { font-weight: 600; }
+
+@media (min-width: 768px) {
+  .app .conv-page { height: 100dvh; }
+  .app .conv-liste { flex: 0 0 320px; border-right: 1px solid var(--trait); }
+}
+
+/* ==========================================================================
    Animations : légères, et désactivées si le système demande moins de mouvement
    ========================================================================== */
 @keyframes app-apparition {
