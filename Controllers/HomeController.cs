@@ -100,11 +100,11 @@ public class HomeController : Controller
         }
         vm.MaxBarre = Math.Max(1, vm.Barres.Max(b => b.Total));
 
-        // Activité récente : les 6 derniers messages envoyés.
+        // Activité récente : les 3 derniers messages envoyés.
         var recents = await _db.Messages
             .Where(m => m.Conversation.CommerceId == commerce.Id && m.Sens == SensMessage.Sortant)
             .OrderByDescending(m => m.DateMessage).ThenByDescending(m => m.Id)
-            .Take(6)
+            .Take(3)
             .Select(m => new
             {
                 m.DateMessage, m.EnvoyeParCommercant, m.EstMessageAttente,
