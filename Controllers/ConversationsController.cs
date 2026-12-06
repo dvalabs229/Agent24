@@ -75,6 +75,7 @@ public class ConversationsController : Controller
         if (conversation is null) return NotFound();
 
         conversation.Mode = mode;
+        conversation.AttenteResponsable = false; // le commerçant a pris la conversation en charge
         await _db.SaveChangesAsync(ct);
 
         return RedirectToAction(nameof(Detail), new { id });
@@ -113,6 +114,7 @@ public class ConversationsController : Controller
                 });
                 conversation.DateDernierMessage = maintenant;
                 conversation.Mode = ModeConversation.Humain; // le commerçant prend la main
+                conversation.AttenteResponsable = false;
                 await _db.SaveChangesAsync(ct);
 
                 TempData["Confirmation"] = "Message envoyé. La conversation est en mode Humain : l'agent ne répond plus.";

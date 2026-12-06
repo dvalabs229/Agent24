@@ -13,13 +13,15 @@ public class TraitementMessagesService : BackgroundService
     private readonly FileMessages _file;
     private readonly IServiceScopeFactory _scopes;
     private readonly LlmOptions _llmOptions;
+    private readonly IConfiguration _config;
     private readonly ILogger<TraitementMessagesService> _log;
 
-    public TraitementMessagesService(FileMessages file, IServiceScopeFactory scopes, IOptions<LlmOptions> llmOptions, ILogger<TraitementMessagesService> log)
+    public TraitementMessagesService(FileMessages file, IServiceScopeFactory scopes, IOptions<LlmOptions> llmOptions, IConfiguration config, ILogger<TraitementMessagesService> log)
     {
         _file = file;
         _scopes = scopes;
         _llmOptions = llmOptions.Value;
+        _config = config;
         _log = log;
     }
 
@@ -107,36 +109,114 @@ public class TraitementMessagesService : BackgroundService
             return;
         }
 
-        // Réponse du LLM : prompt du commerçant + derniers messages de la conversation (message courant inclus).
-        // Si le LLM ou l'envoi échoue, l'exception remonte : c'est le mécanisme de nouvel essai qui prend le relais.
         var conversation = message.Conversation;
-        var prompt = ConstructeurPrompt.Construire(conversation.Commerce);
-        var historique = await ChargerHistoriqueAsync(db, conversation.Id, message.Id, ct);
+        var commerce = conversation.Commerce;
 
-        // Pour surveiller le coût : on journalise des tailles, jamais le contenu des messages.
-        _log.LogInformation(
-            "Appel LLM pour le message {Id} : prompt de {CaracteresPrompt} caractères, {NombreMessages} message(s) envoyé(s) ({CaracteresMessages} caractères)",
-            message.Id, prompt.Length, historique.Count, historique.Sum(m => m.Texte.Length));
+        // Raison pour laquelle le client reçoit le message d'attente au lieu d'une réponse de l'agent (null = réponse normale).
+        string? raisonAttente = null;
+        string? texteReponse = null;
 
-        var texteReponse = await llm.RepondreAsync(prompt, historique, ct);
-        var idEnvoi = await messagerie.EnvoyerTexteAsync(conversation.Commerce, conversation.NumeroClient, texteReponse, ct);
-
-        // Le message sortant, la conversation et le message entrant sont enregistrés ensemble.
-        var maintenant = DateTime.UtcNow;
-        db.Messages.Add(new Message
+        if (conversation.AttenteResponsable)
         {
-            ConversationId = conversation.Id,
-            IdExterne = idEnvoi,
-            Sens = SensMessage.Sortant,
-            Texte = texteReponse,
-            DateMessage = maintenant,
-            Traite = true
-        });
-        conversation.DateDernierMessage = maintenant;
+            raisonAttente = "client déjà en attente du responsable";
+        }
+        else if (commerce.AgentEnPause)
+        {
+            raisonAttente = "agent en pause";
+        }
+        else
+        {
+            var quota = scope.ServiceProvider.GetRequiredService<ServiceQuota>();
+            if (await quota.CompterUtilisesAsync(commerce.Id, ct) >= quota.Limite)
+                raisonAttente = "quota atteint";
+        }
+
+        if (raisonAttente is null)
+        {
+            // Réponse du LLM : prompt du commerçant + derniers messages de la conversation (message courant inclus).
+            // Si le LLM ou l'envoi échoue, l'exception remonte : c'est le mécanisme de nouvel essai qui prend le relais.
+            var prompt = ConstructeurPrompt.Construire(commerce);
+            var historique = await ChargerHistoriqueAsync(db, conversation.Id, message.Id, ct);
+
+            // Pour surveiller le coût : on journalise des tailles, jamais le contenu des messages.
+            _log.LogInformation(
+                "Appel LLM pour le message {Id} : prompt de {CaracteresPrompt} caractères, {NombreMessages} message(s) envoyé(s) ({CaracteresMessages} caractères)",
+                message.Id, prompt.Length, historique.Count, historique.Sum(m => m.Texte.Length));
+
+            var reponse = await llm.RepondreAsync(prompt, historique, ct);
+
+            if (string.IsNullOrWhiteSpace(reponse))
+                raisonAttente = "réponse impossible";
+            else if (reponse.Contains("[RESPONSABLE]", StringComparison.OrdinalIgnoreCase))
+                raisonAttente = "demande de responsable"; // tout le texte du LLM est jeté
+            else
+                texteReponse = reponse;
+        }
+
+        var maintenant = DateTime.UtcNow;
+
+        if (texteReponse is not null)
+        {
+            var idEnvoi = await messagerie.EnvoyerTexteAsync(commerce, conversation.NumeroClient, texteReponse, ct);
+
+            // Le message sortant, la conversation et le message entrant sont enregistrés ensemble.
+            db.Messages.Add(new Message
+            {
+                ConversationId = conversation.Id,
+                IdExterne = idEnvoi,
+                Sens = SensMessage.Sortant,
+                Texte = texteReponse,
+                DateMessage = maintenant,
+                Traite = true,
+                EnvoyeParCommercant = false,
+                EstMessageAttente = false
+            });
+            conversation.DateDernierMessage = maintenant;
+            message.Traite = true;
+            await db.SaveChangesAsync(ct);
+
+            _log.LogInformation("Message {Id} traité : réponse envoyée (conversation {ConversationId})", message.Id, conversation.Id);
+            return;
+        }
+
+        // Chemin « attente » : la conversation devient « À traiter », et le client reçoit le message d'attente
+        // sauf s'il en a déjà reçu un depuis moins de DelaiMinimumSecondes (WhatsApp n'aime pas les textes répétés).
+        conversation.AttenteResponsable = true;
+
+        var delai = _config.GetValue("Escalade:DelaiMinimumSecondes", 60);
+        var dernierAttente = await db.Messages
+            .Where(m => m.ConversationId == conversation.Id && m.EstMessageAttente)
+            .OrderByDescending(m => m.DateMessage)
+            .Select(m => (DateTime?)m.DateMessage)
+            .FirstOrDefaultAsync(ct);
+
+        var dejaPrevenu = delai > 0 && dernierAttente is not null && (maintenant - dernierAttente.Value).TotalSeconds < delai;
+        if (!dejaPrevenu)
+        {
+            var texteAttente = _config["Escalade:MessageAttente"];
+            if (string.IsNullOrWhiteSpace(texteAttente))
+                texteAttente = "Merci pour votre message. Le responsable de la boutique vous écrira très bientôt.";
+
+            var idEnvoi = await messagerie.EnvoyerTexteAsync(commerce, conversation.NumeroClient, texteAttente, ct);
+            db.Messages.Add(new Message
+            {
+                ConversationId = conversation.Id,
+                IdExterne = idEnvoi,
+                Sens = SensMessage.Sortant,
+                Texte = texteAttente,
+                DateMessage = maintenant,
+                Traite = true,
+                EnvoyeParCommercant = false,
+                EstMessageAttente = true
+            });
+            conversation.DateDernierMessage = maintenant;
+        }
+
         message.Traite = true;
         await db.SaveChangesAsync(ct);
 
-        _log.LogInformation("Message {Id} traité : réponse envoyée (conversation {ConversationId})", message.Id, conversation.Id);
+        _log.LogInformation("Message {Id} traité : {Raison}, {Suite} (conversation {ConversationId})",
+            message.Id, raisonAttente, dejaPrevenu ? "message d'attente déjà envoyé récemment" : "message d'attente envoyé", conversation.Id);
     }
 
     // Les derniers messages de la conversation, du plus ancien au plus récent, jusqu'au message courant inclus.
