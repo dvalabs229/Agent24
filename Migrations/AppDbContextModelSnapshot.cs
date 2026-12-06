@@ -92,6 +92,9 @@ namespace Agent24.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("AgentEnPause")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("FicheCommerce")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -123,6 +126,9 @@ namespace Agent24.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("AttenteResponsable")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("CommerceId")
                         .HasColumnType("INTEGER");
 
@@ -138,6 +144,10 @@ namespace Agent24.Migrations
 
                     b.Property<string>("NumeroClient")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NumeroTelephone")
+                        .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -158,6 +168,12 @@ namespace Agent24.Migrations
 
                     b.Property<DateTime>("DateMessage")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("EnvoyeParCommercant")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("EstMessageAttente")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("IdExterne")
                         .HasColumnType("TEXT");
