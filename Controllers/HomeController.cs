@@ -34,6 +34,18 @@ public class HomeController : Controller
 
     public async Task<IActionResult> Index(CancellationToken ct)
     {
+        return View(await ChargerAsync(ct));
+    }
+
+    // Le contenu de la page seul (HTML rendu par Razor) : le navigateur le recharge sans recharger la page.
+    [HttpGet]
+    public async Task<IActionResult> Contenu(CancellationToken ct)
+    {
+        return PartialView("_ContenuAccueil", await ChargerAsync(ct));
+    }
+
+    private async Task<TableauDeBordViewModel> ChargerAsync(CancellationToken ct)
+    {
         var commerce = await _commerceCourant.ObtenirCommerceAsync(ct);
         var whatsapp = await ObtenirEtatWhatsAppAsync(ct);
 
@@ -122,7 +134,7 @@ public class HomeController : Controller
             Heure = TexteHeure(_heure.Locale(m.DateMessage), maintenantLocal)
         }).ToList();
 
-        return View(vm);
+        return vm;
     }
 
     // Début de l'heure (minutes et secondes à zéro).
