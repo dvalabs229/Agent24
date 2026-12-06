@@ -6,41 +6,38 @@
 }
 
 <div class="row g-0 min-vh-100">
-    <div class="col-md-6 d-flex flex-column px-3 py-4">
+    <div class="col-md-6 d-flex align-items-center justify-content-center px-3 py-5">
         <div class="auth-colonne">
-            <a asp-controller="Vitrine" asp-action="Accueil" class="text-decoration-none"><partial name="_Logo" /></a>
-        </div>
-
-        <div class="flex-grow-1 d-flex align-items-center py-4">
-            <div class="auth-colonne">
-                <h1>Connexion</h1>
-                <form asp-action="Connexion" method="post">
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
-                    <input type="hidden" asp-for="ReturnUrl" />
-
-                    <div class="mb-3">
-                        <label asp-for="Email" class="d-block"></label>
-                        <input asp-for="Email" class="champ" placeholder="vous@exemple.com" autocomplete="username" />
-                        <span asp-validation-for="Email" class="text-danger"></span>
-                    </div>
-
-                    <div class="mb-4">
-                        <div class="d-flex justify-content-between align-items-baseline">
-                            <label asp-for="MotDePasse"></label>
-                            <a class="auth-lien fw-normal small" asp-controller="Vitrine" asp-action="EnConstruction">Mot de passe oublié ?</a>
-                        </div>
-                        <div class="champ-mdp">
-                            <input asp-for="MotDePasse" class="champ" placeholder="Votre mot de passe" autocomplete="current-password" />
-                            <button type="button" class="btn-afficher" data-afficher-mdp="MotDePasse">Afficher</button>
-                        </div>
-                        <span asp-validation-for="MotDePasse" class="text-danger"></span>
-                    </div>
-
-                    <button type="submit" class="btn btn-success btn-auth w-100">Se connecter</button>
-                </form>
-
-                <p class="mt-4 mb-0 text-muted">Pas encore de compte ? <a class="auth-lien" asp-action="Inscription">Créez-le gratuitement</a></p>
+            <div class="text-center mb-4">
+                <a asp-controller="Vitrine" asp-action="Accueil" class="text-decoration-none"><partial name="_Logo" /></a>
             </div>
+            <h1 class="text-center">Connexion</h1>
+            <form asp-action="Connexion" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+                <input type="hidden" asp-for="ReturnUrl" />
+
+                <div class="mb-3">
+                    <label asp-for="Email" class="d-block"></label>
+                    <input asp-for="Email" class="champ" placeholder="vous@exemple.com" autocomplete="username" />
+                    <span asp-validation-for="Email" class="text-danger"></span>
+                </div>
+
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between align-items-baseline">
+                        <label asp-for="MotDePasse"></label>
+                        <a class="auth-lien fw-normal small" asp-controller="Vitrine" asp-action="EnConstruction">Mot de passe oublié ?</a>
+                    </div>
+                    <div class="champ-mdp">
+                        <input asp-for="MotDePasse" class="champ" placeholder="Votre mot de passe" autocomplete="current-password" />
+                        <button type="button" class="btn-afficher" data-afficher-mdp="MotDePasse">Afficher</button>
+                    </div>
+                    <span asp-validation-for="MotDePasse" class="text-danger"></span>
+                </div>
+
+                <button type="submit" class="btn btn-success btn-auth w-100">Se connecter</button>
+            </form>
+
+            <p class="auth-note mt-4 mb-0">Pas encore de compte ? <a class="auth-lien" asp-action="Inscription">Créez-le gratuitement</a></p>
         </div>
     </div>
     <div class="col-md-6 d-none d-md-block">
