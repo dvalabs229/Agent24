@@ -169,6 +169,9 @@ namespace Agent24.Migrations
                     b.Property<DateTime>("DateMessage")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("DureeSecondes")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("EnvoyeParCommercant")
                         .HasColumnType("INTEGER");
 
@@ -176,6 +179,12 @@ namespace Agent24.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("IdExterne")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MediaChemin")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MediaMime")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("NombreEssais")
@@ -191,6 +200,12 @@ namespace Agent24.Migrations
 
                     b.Property<bool>("Traite")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("TypeContenu")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Texte");
 
                     b.HasKey("Id");
 
