@@ -3,7 +3,7 @@
 
 // Write your JavaScript code.
 
-// Bouton Afficher / Masquer : data-afficher-mdp contient l'id du champ mot de passe à basculer.
+// Bouton œil : data-afficher-mdp contient l'id du champ mot de passe à basculer.
 document.addEventListener("click", function (e) {
   var bouton = e.target.closest("[data-afficher-mdp]");
   if (!bouton) return;
@@ -11,7 +11,8 @@ document.addEventListener("click", function (e) {
   if (!champ) return;
   var masque = champ.type === "password";
   champ.type = masque ? "text" : "password";
-  bouton.textContent = masque ? "Masquer" : "Afficher";
+  bouton.setAttribute("aria-pressed", masque ? "true" : "false");
+  bouton.setAttribute("aria-label", masque ? "Masquer le mot de passe" : "Afficher le mot de passe");
 });
 
 // Apparition douce au défilement : les éléments marqués data-reveler s'affichent quand ils entrent à l'écran.

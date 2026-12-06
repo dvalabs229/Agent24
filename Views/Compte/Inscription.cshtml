@@ -31,7 +31,7 @@
                 <label asp-for="MotDePasse" class="d-block"></label>
                 <div class="champ-mdp">
                     <input asp-for="MotDePasse" class="champ" placeholder="8 caractères minimum" autocomplete="new-password" />
-                    <button type="button" class="btn-afficher" data-afficher-mdp="MotDePasse">Afficher</button>
+                    <partial name="_BoutonMdp" model="@("MotDePasse")" />
                 </div>
                 <span asp-validation-for="MotDePasse" class="text-danger"></span>
             </div>
@@ -40,7 +40,7 @@
                 <label asp-for="ConfirmationMotDePasse" class="d-block">Confirmer le mot de passe</label>
                 <div class="champ-mdp">
                     <input asp-for="ConfirmationMotDePasse" class="champ" placeholder="Retapez votre mot de passe" autocomplete="new-password" />
-                    <button type="button" class="btn-afficher" data-afficher-mdp="ConfirmationMotDePasse">Afficher</button>
+                    <partial name="_BoutonMdp" model="@("ConfirmationMotDePasse")" />
                 </div>
                 <span asp-validation-for="ConfirmationMotDePasse" class="text-danger"></span>
             </div>

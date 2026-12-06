@@ -208,43 +208,27 @@
 .vitrine .auth-lien:hover { text-decoration: underline; }
 .vitrine .auth-note { color: var(--texte-doux); text-align: center; }
 
-/* Champ mot de passe avec bouton Afficher à l'intérieur */
+/* Champ mot de passe avec bouton œil à l'intérieur */
 .vitrine .champ-mdp { position: relative; }
-.vitrine .champ-mdp .champ { padding-right: 5.5rem; }
+.vitrine .champ-mdp .champ { padding-right: 3.25rem; }
 .vitrine .btn-afficher {
   position: absolute;
   top: 0;
   right: 0;
+  width: 48px;
   height: 48px;
-  padding: 0 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   border: 0;
   background: none;
-  color: var(--vert);
-  font-weight: 500;
-  font-size: 0.95rem;
+  color: var(--texte-doux);
 }
-
-/* ==========================================================================
-   À propos (étape 4)
-   ========================================================================== */
-.vitrine .apropos-titre { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.15; margin-bottom: 1.5rem; }
-.vitrine .texte-large { font-size: 1.1rem; line-height: 1.7; margin: 0; }
-.vitrine .bande-texte { max-width: 44rem; margin: 0 auto; text-align: center; }
-.vitrine .bande-texte h2 { font-size: clamp(1.6rem, 4vw, 2.25rem); margin-bottom: 1.25rem; }
-
-/* Engagements : trait fin en haut de chaque colonne */
-.vitrine .engagement { border-top: 1px solid #DCE3DF; padding-top: 1.25rem; }
-.vitrine .engagement-numero { color: var(--vert); font-size: 0.8rem; font-weight: 600; margin-bottom: 0.5rem; }
-.vitrine .engagement h3 { font-size: 1.35rem; margin-bottom: 0.75rem; }
-.vitrine .engagement p:last-child { color: var(--texte-doux); line-height: 1.7; margin: 0; }
-
-/* Bande verte de fin */
-.vitrine .bande-verte { background: var(--vert); color: #fff; text-align: center; }
-.vitrine .bande-verte h2 { color: #fff; font-size: clamp(1.75rem, 4vw, 2.5rem); margin-bottom: 1rem; }
-.vitrine .bande-verte a { color: #fff; }
-.vitrine .btn-blanc { display: inline-block; background: #fff; color: var(--vert); border-radius: 8px; padding: 0.85rem 1.75rem; font-size: 1.05rem; font-weight: 500; text-decoration: none; }
-.vitrine .bande-verte a.btn-blanc { color: var(--vert); }
-.vitrine .btn-blanc:hover { background: var(--gris-fond); }
+.vitrine .btn-afficher:hover { color: var(--vert); }
+.vitrine .btn-afficher .icone-oeil-barre,
+.vitrine .btn-afficher[aria-pressed="true"] .icone-oeil { display: none; }
+.vitrine .btn-afficher[aria-pressed="true"] .icone-oeil-barre { display: block; }
 
 /* ==========================================================================
    Pages légales (étape 6)

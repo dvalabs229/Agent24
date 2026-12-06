@@ -29,7 +29,7 @@
                     </div>
                     <div class="champ-mdp">
                         <input asp-for="MotDePasse" class="champ" placeholder="Votre mot de passe" autocomplete="current-password" />
-                        <button type="button" class="btn-afficher" data-afficher-mdp="MotDePasse">Afficher</button>
+                        <partial name="_BoutonMdp" model="@("MotDePasse")" />
                     </div>
                     <span asp-validation-for="MotDePasse" class="text-danger"></span>
                 </div>
