@@ -1,3 +1,4 @@
+using Agent24.Data;
 using Agent24.Services;
 using Agent24.ViewModels;
 using Microsoft.AspNetCore.Mvc;
@@ -6,18 +7,24 @@ namespace Agent24.Controllers;
 
 public class WhatsappController : Controller
 {
+    private readonly AppDbContext _db;
     private readonly IMessagerie _messagerie;
     private readonly ICommerceCourant _commerceCourant;
+    private readonly ServiceQuota _quota;
     private readonly ILogger<WhatsappController> _log;
 
-    public WhatsappController(IMessagerie messagerie, ICommerceCourant commerceCourant, ILogger<WhatsappController> log)
+    public WhatsappController(
+        AppDbContext db, IMessagerie messagerie, ICommerceCourant commerceCourant, ServiceQuota quota, ILogger<WhatsappController> log)
     {
+        _db = db;
         _messagerie = messagerie;
         _commerceCourant = commerceCourant;
+        _quota = quota;
         _log = log;
     }
 
-    public async Task<IActionResult> Index(CancellationToken ct)
+    // qr = 1 : le commerçant a cliqué sur « Connecter mon WhatsApp ». Sans lui, aucune connexion n'est lancée.
+    public async Task<IActionResult> Index(int qr = 0, CancellationToken ct = default)
     {
         // Le commerce de l'utilisateur connecté : c'est sa session wuzapi (son numéro WhatsApp) qui est utilisée.
         var commerce = await _commerceCourant.ObtenirCommerceAsync(ct);
@@ -28,8 +35,15 @@ public class WhatsappController : Controller
             var statut = await _messagerie.ObtenirStatutAsync(commerce, ct);
             vm.Lie = statut.Lie;
 
-            if (!statut.Lie)
+            if (statut.Lie)
             {
+                vm.Numero = Texte.FormaterNumero(statut.Numero);
+                var utilises = await _quota.CompterUtilisesAsync(commerce.Id, ct);
+                vm.EtatAgent = CalculEtatAgent.Calculer(true, commerce.AgentEnPause, utilises, _quota.Limite);
+            }
+            else if (qr == 1)
+            {
+                vm.AfficherQr = true;
                 if (!statut.Connecte) await _messagerie.ConnecterAsync(commerce, ct);
                 vm.Qr = await _messagerie.ObtenirQrAsync(commerce, ct);
             }
@@ -62,6 +76,23 @@ public class WhatsappController : Controller
         {
             // La page Index affichera l'erreur si wuzapi est injoignable.
         }
+        return RedirectToAction(nameof(Index));
+    }
+
+    // Pause et reprise de l'agent. Les conversations déjà « À traiter » ne sont pas touchées.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> Pause(CancellationToken ct) => ChangerPauseAsync(true, ct);
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> Reprendre(CancellationToken ct) => ChangerPauseAsync(false, ct);
+
+    private async Task<IActionResult> ChangerPauseAsync(bool enPause, CancellationToken ct)
+    {
+        var commerce = await _commerceCourant.ObtenirCommerceAsync(ct);
+        commerce.AgentEnPause = enPause;
+        await _db.SaveChangesAsync(ct);
         return RedirectToAction(nameof(Index));
     }
 }

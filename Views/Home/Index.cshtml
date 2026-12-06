@@ -124,13 +124,10 @@
             <div class="accueil-chiffre-libelle">Quotas</div>
         </div>
     </div>
-    <p class="accueil-aide">
-        @if (restantes > 0)
-        {
-            <text>Ces chiffres s’affichent dès que votre agent est actif. </text>
-        }
-        Besoin d’aide ? Écrivez-nous à <a href="mailto:@(courriel)">@courriel</a>.
-    </p>
+    @if (restantes > 0)
+    {
+        <p class="accueil-aide">Ces chiffres s’affichent dès que votre agent est actif.</p>
+    }
 </section>
 
 @* Activité : graphique des 24 dernières heures et derniers messages envoyés *@
@@ -226,3 +223,5 @@
         </section>
     </div>
 }
+
+<p class="accueil-aide-bas">Besoin d’aide ? Écrivez-nous à <a href="mailto:@(courriel)">@courriel</a>.</p>
